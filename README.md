@@ -9,8 +9,8 @@ Shared AI coding rules, on-demand workflow skills, and deterministic command gua
 The three Ingress Shards repositories sit alongside each other as independent Git repositories rather than a single monolith. Without a shared kit, coding standards and release workflows had to be duplicated across each repository and kept in sync manually.
 
 **Ingress Events AI Kit** solves that by keeping one version-controlled source of truth that:
-1. **Reduces context overhead** — Always-on standards stay concise in `rules/AGENTS.md` (with built-in SOLID/IoC guidance and 4 scoped read-only `agents/` roles: `impact-researcher`, `plan-challenger`, `code-reviewer`, and `parity-reviewer`), while multi-step runbooks live in 5 on-demand `skills/`.
-2. **Enforces guardrails cleanly (data-driven hook + native templates)** — A minimal `PreToolUse` hook (`scripts/evaluate-command.mjs`) enforces dynamic workspace-scoped rules (blocking `.secrets` shell references across the full command line, plus per-segment checks for local `docker` denial, `cwd`-aware `npm`/`yarn` stack isolation, and `force_ask` on mutating `git` and `sync.mjs` without `--dry-run`) and automatically approves commands (`auto_approve` via `scripts/guard-antigravity.mjs` in Antigravity, `allow` via `scripts/guard-claude.mjs` in Claude Code) when every segment matches the declarative token rules in `examples/antigravity-permissions.json` (`permissionGrants.allow`)—requiring zero manual UI setup in Antigravity or Claude Code. `examples/antigravity-permissions.json` and `examples/claude-settings.json` also serve as reference templates for `agy` CLI and `.claude/settings.json`. A `PostToolUse` hook automatically cleans up stray build artifacts (`tsconfig.tsbuildinfo`, `yarn-error.log`).
+1. **Reduces context overhead** — Always-on standards stay concise in `rules/AGENTS.md` (with built-in SOLID/IoC guidance, pragmatic Red-Green testing, and 3 scoped read-only `agents/` review/critique roles: `plan-challenger`, `code-reviewer`, and `parity-reviewer`, relying on the active environment's built-in research subagent for exploration), while multi-step runbooks live in 5 on-demand `skills/`.
+2. **Enforces guardrails cleanly (minimal read-only floor hook)** — A minimal `PreToolUse` hook (`scripts/evaluate-command.mjs`) handles the 3 things rules alone can't: blocking `.secrets` in both shell commands and file-tool `--file` calls (`deny`), requiring `"make it so"` on non-read-only or complex `git` commands and `sync.mjs` without `--dry-run` (`force_ask`), and auto-approving simple unchained read-only `git` commands (with any safe flags) and stack-matched whole-repo validation scripts (`auto_approve` via `scripts/guard-antigravity.mjs` in Antigravity, `allow` via `scripts/guard-claude.mjs` in Claude Code)—requiring zero manual UI setup. A `PostToolUse` hook automatically cleans up stray build artifacts (`tsconfig.tsbuildinfo`, `yarn-error.log`).
 3. **Stays tool-agnostic** — Uses a flat, dual-compatible layout that works out of the box in both **Antigravity** and **Claude Code** while sharing the same rules, skills, and pure Node.js guardrail engine.
 
 ---
@@ -26,13 +26,9 @@ ingress-events-ai-kit/
 ├── rules/
 │   └── AGENTS.md                   # Always-on organization rules, SOLID/IoC & review policy
 ├── agents/
-│   ├── impact-researcher.md        # Read-only blast-radius & cross-repo research subagent
 │   ├── plan-challenger.md          # Read-only adversarial plan critic pre-"make it so"
 │   ├── code-reviewer.md            # Present-state-only independent code reviewer
 │   └── parity-reviewer.md          # Before-vs-after parity matrix reviewer
-├── examples/
-│   ├── antigravity-permissions.json# Native Antigravity Permission Grants template
-│   └── claude-settings.json        # Native Claude Code settings.json permissions template
 ├── scripts/
 │   ├── evaluate-command.mjs        # Slim dynamic guardrail hook (zero deps)
 │   ├── clean-artifacts.mjs         # PostToolUse build-artifact cleaner
@@ -85,7 +81,7 @@ Once saved, Antigravity automatically discovers `plugin.json`, `hooks.json`, `ru
 
 Claude Code natively discovers `.claude-plugin/plugin.json`, `hooks/hooks.json`, `agents/`, and `skills/` directly from the repository root, and reads `CLAUDE.md` files natively (using `@AGENTS.md` if you reference repo `AGENTS.md` files).
 
-1. **Load the plugin (skills + `PreToolUse` / `PostToolUse` Bash hooks):**
+1. **Load the plugin (skills + `PreToolUse` / `PostToolUse` Bash & file hooks):**
    ```bash
    claude --plugin-dir <path-to-ingress-events-ai-kit>
    ```
@@ -111,29 +107,23 @@ Existing files are preserved unless `--force` is passed (pass `--dir <path>` to 
 
 ---
 
-## Native Command Allowlists (Setup Guide)
+## Zero-Config Auto-Approval
 
-Both Antigravity and Claude Code use the declarative allowlist in [`examples/antigravity-permissions.json`](examples/antigravity-permissions.json) automatically via `scripts/evaluate-command.mjs` (`PreToolUse` returns `auto_approve` in Antigravity and `allow` in Claude Code when all command segments match). The files in `examples/` also serve as standalone native templates (`Deny > Ask > Allow` precedence):
-
-- **Antigravity 2.0 / IDE:** **Zero manual UI setup required** — `scripts/evaluate-command.mjs` loads `permissionGrants.allow` directly from [`examples/antigravity-permissions.json`](examples/antigravity-permissions.json) and returns `auto_approve` via `scripts/guard-antigravity.mjs` inside Ingress workspaces. *(Do not hand-edit `~/.gemini/config/config.json`; the Language Server manages it atomically.)*
-- **Antigravity CLI (`agy`):** Merge [`examples/antigravity-permissions.json`](examples/antigravity-permissions.json) into `~/.gemini/antigravity-cli/settings.json` if you also want static CLI rules.
-- **Claude Code:** `scripts/guard-claude.mjs` already returns `allow` for matching commands via `evaluate-command.mjs`, and you can optionally copy [`examples/claude-settings.json`](examples/claude-settings.json) to `.claude/settings.json` at your workspace root (or merge into `~/.claude/settings.json`) for native standalone rules.
+Both **Antigravity** and **Claude Code** auto-approve safe read-only commands and whole-repo validation scripts via `scripts/evaluate-command.mjs` (`PreToolUse` returns `auto_approve` in Antigravity and `allow` in Claude Code) with **zero manual UI or settings copy-paste required**. *(Do not hand-edit `~/.gemini/config/config.json`; Antigravity's Language Server manages it atomically.)*
 
 ---
 
 ## Guardrail Hook Behavior
 
-The `PreToolUse` hook (`scripts/evaluate-command.mjs`) is **workspace-scoped**: outside Ingress Shards workspaces it passes commands through untouched (`ask`). Inside Ingress Shards workspaces it enforces dynamic checks first, auto-approves commands matching [`examples/antigravity-permissions.json`](examples/antigravity-permissions.json), and defers everything else (`ask`):
+The `PreToolUse` hook (`scripts/evaluate-command.mjs`) is a **workspace-scoped cooperative mistake-catcher and read-only floor**: outside Ingress Shards workspaces it passes commands through untouched (`ask`). Inside Ingress Shards workspaces it enforces `.secrets` protection, requires approval on mutating/complex `git` or live `sync.mjs`, auto-approves simple unchained read-only `git` and stack-matched whole-repo checks, and defers everything else (`ask`):
 
 | Rule | Action | Why |
 | :--- | :--- | :--- |
-| Shell commands referencing `.secrets` | **Deny** | Prevent secret values leaking or being staged |
-| Local `docker` / `validate:docker` | **Deny** | Containerized checks run in GitHub Actions CI |
-| `cwd`-aware & `--cwd`/`--prefix`/`-C` `npm` / `yarn` stack mixups | **Deny** | `core` & `site-observer` use Yarn; map app & `ai-kit` use npm |
-| Mutating `git` commands | **Force Ask** | Require explicit `"Execute git commands"` approval |
-| `sync.mjs` invoked without `--dry-run` | **Force Ask** | Executes mutating git commands across repos |
-| Commands where every segment matches `examples/antigravity-permissions.json` (`permissionGrants.allow`) and contains no shell substitutions (`$(...)`, backticks), unquoted redirections (`<`, `>`), unquoted parentheses, or unclosed/escaped quotes | **Auto-Approve (`auto_approve` / `allow`)** | Zero-prompt execution for safe whole-repo checks and read-only `git` |
-| All other commands (unlisted scripts, `git diff <file>`, etc.) | **Ask** (with `reason`) | Attaches `Not in ingress-events-ai-kit allowlist (evaluate-command).` so prompts prove the hook ran (missing reason = bypassed hook) and surface candidate commands to classify as `allow` or `deny` in `examples/antigravity-permissions.json` / `examples/claude-settings.json` |
+| Shell commands or file tools (`--file`) targeting `.secrets` | **Deny** | Prevent secret values leaking, being modified, or being staged |
+| Non-read-only or complex `git` commands | **Force Ask** | Require explicit `"make it so"` approval |
+| `sync.mjs` invoked without `--dry-run` (or chained) | **Force Ask** | Executes mutating git commands across repos |
+| Simple unchained stack-matched whole-repo checks (`validate`, `lint`, `test`), `sync.mjs --dry-run`, and read-only `git` subcommands (`status`, `diff`, `log`, `show`, `grep`, `ls-files`, `rev-parse`, read-only `branch`/`tag`/`stash`/`remote`) | **Auto-Approve (`auto_approve` / `allow`)** | Zero-prompt execution for safe whole-repo checks and flag-flexible read-only `git` |
+| All other commands (unlisted scripts, cross-stack commands, `git fetch`, chained non-git commands, etc.) | **Ask** (with `reason`) | Attaches `Not in ingress-events-ai-kit allowlist (evaluate-command).` so prompts prove the hook ran (missing reason = bypassed hook) |
 | `PostToolUse` after `build` / `validate` (`scripts/clean-artifacts.mjs`) | **Auto-clean** | Removes stray `tsconfig.tsbuildinfo` & `yarn-error.log` |
 
 ---

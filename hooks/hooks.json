@@ -1,5 +1,5 @@
 {
-  "description": "Deterministic command guardrails and post-build artifact cleanup for Ingress Shards repositories.",
+  "description": "Deterministic command and file guardrails plus post-build artifact cleanup for Ingress Shards repositories.",
   "hooks": {
     "PreToolUse": [
       {
@@ -8,6 +8,16 @@
           {
             "type": "command",
             "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/guard-claude.mjs\"",
+            "timeout": 5
+          }
+        ]
+      },
+      {
+        "matcher": "Read|Edit|Write|MultiEdit|Grep|NotebookEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/guard-claude.mjs\" --file",
             "timeout": 5
           }
         ]

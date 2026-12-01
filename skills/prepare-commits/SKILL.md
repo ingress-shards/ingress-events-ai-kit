@@ -23,6 +23,10 @@ Versions are determined strictly from commit messages on `main`:
 - `BREAKING CHANGE:` in commit footer → **major** bump (`1.16.0` → `2.0.0`)
 - Other `docs:`, `chore:`, `test:`, `style:` → no release bump unless paired with a releasing type
 
+### Message Style (50/72)
+- Follow Git 50/72 best practices: keep the subject line concise (imperative, ideally ≤ 50 chars, hard cap 72) and summarize the *what/why* at a high level instead of listing every individual UI/code tweak.
+- Keep any optional body brief and ≤ 72 chars per line (prefer a single ≤ 72-char summary sentence or short `-m` paragraphs, with no literal newlines in shell commands so it stays compatible with the single-line command guardrail).
+
 ## 3. Branch & PR Strategy
 - `main` is the **only** branch that publishes releases and deployments.
 - Feature/fix branches and pull requests trigger CI validation checks only; prerelease/alpha versions are never published.
@@ -34,4 +38,4 @@ Present an implementation plan containing:
 2. Exact proposed commit message(s) (subject + body/footer where needed).
 3. Exact `git -C <repo> add` and `git -C <repo> commit` (and `push` if requested) commands to run.
 
-Do **not** execute any mutating git commands until the user explicitly replies **"Execute git commands"**.
+Do **not** execute any mutating git commands until the user explicitly replies **"make it so"**.

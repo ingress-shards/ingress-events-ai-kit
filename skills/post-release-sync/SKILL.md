@@ -51,7 +51,7 @@ Present **one compact vertical key-value table per repository** (headings down t
 ```
 
 ## 2. Execute Only After Approval
-Because syncing checks out `main`, fast-forwards, refreshes local tags, and deletes merged branches, **never run without `--dry-run` until the user says `"Execute git commands"`**:
+Because syncing checks out `main`, fast-forwards, refreshes local tags, and deletes merged branches, **never run without `--dry-run` until the user says `"make it so"`**:
 
 ```bash
 node "<skill-dir>/scripts/sync.mjs" --all
