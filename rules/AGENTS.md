@@ -23,7 +23,7 @@ Always inspect repo branch and status read-only first (`git -C <repo> branch --s
 - **Andon Cord & Anti-Reward-Hacking:** Halt after 15 minutes or 3 consecutive failed debugging attempts (avoid open-ended mutation or guessing loops) and report: (1) Expected vs. Actual Delta, (2) Root Cause, and (3) Actionable Trade-offs. Never weaken assertions, widen types (`any`/casts), bypass schemas, or silence lint rules to pass tests.
 
 ### 3. Review (Dedicated Checkpoints & No Self-Certification)
-- **Per-Slice Review Brief:** Pause after each green slice with a compact **Review Brief** (5–8 lines: what/why, `diff --stat`, 2–3 key decisions/edge cases + logical reading order for 3+ file slices, verification run, and a 1-line *"Slice green — ready to review & commit?"* prompt). Never run mutating git commands proactively.
+- **Per-Slice Review Brief:** Pause after each green slice with a scannable **Review Brief** (write it to a dedicated artifact where supported for multi-file slices and link it in chat with a 1–2 line summary + *"Slice green — ready to review & commit?"* prompt). Use clean headings and **one bullet per item** (never pack multiple decisions onto one line): **Verdict & Verification**, **Key Decisions** (2–3 separate bullets), **Hotspots / Questions** (omit if none), and a numbered **Review Order** table merging diff stat + file order (`# | File | Status | Delta`, ordered core → mechanical, without per-file prose noise). Never run mutating git commands proactively.
 - **Outer Gate Independent Review:** Before PR/merge on Lane 2/3 branches (or milestone/pre-commit boundaries for non-trivial logic/architecture changes or >4-file diffs), spawn fresh read-only subagents operating under these rules and `<repo>/AGENTS.md` with explicit target file paths, symbols, or diff scope:
   - `code-reviewer` (blind to git history, no shell; relies on parent's `validate` run; use a lighter/faster model for routine passes and full/default reasoning for architectural audits): audits **current code only** for `AGENTS.md` compliance, SOLID/IoC, maintainability, typing, test coverage, and requirements.
   - `parity-reviewer` (full/default reasoning; inspects history only via whole-repo read-only diffs such as `git [-C <repo>] diff`, `diff --staged`, `diff <base>...HEAD` like `main...HEAD` or `v2...HEAD`, or on-disk source/target files—never per-file history loops or lint/test runs): produces a clause-by-clause source-to-target parity matrix for refactors, legacy migrations, or rule/architecture rewrites so nothing is dropped silently.
@@ -71,6 +71,7 @@ Fix blockers and user-selected triage items, re-run `validate` (or `npm test` in
 ## On-Demand Skills
 Load these bundled skills when matching tasks arise:
 - `prepare-commits` — Conventional Commits, `semantic-release`, and branch/PR release rules
+- `review-branch` — Pre-PR Outer Gate, independent reviewer coordination, and Human PR Review Guide
 - `post-release-sync` — Cross-platform post-release branch/tag cleanup
 - `cross-repo-release` — Local `sync-to-siblings.js` workflow & consumer SemVer bumps
 - `season-setup` — Season start schema/code check & manifest/blueprint generation in `ingress-events-core`

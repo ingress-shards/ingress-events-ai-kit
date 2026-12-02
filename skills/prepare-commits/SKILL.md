@@ -1,41 +1,46 @@
 ---
 name: prepare-commits
 description: >-
-  Use when the user says "Prepare git commits" or asks to draft conventional
-  commits for semantic-release across ingress-events-core,
-  iitc-plugin-site-observer, or ingress-shards.github.io.
+  Use when preparing branch checkpoint commits ("Prepare git commits"),
+  verifying a Squash & Merge PR title for semantic-release, or proposing a
+  draft PR across ingress-events-core, iitc-plugin-site-observer,
+  ingress-shards.github.io, or ingress-events-ai-kit.
 ---
 
-# Prepare Git Commits
+# Prepare Git Commits & PR Summary
 
-## 1. Pre-Flight Verification
-Before drafting any commits, confirm the workspace is clean and validated:
-1. Ensure local validation (`yarn --cwd <repo> validate` or `npm --prefix <repo> run validate`) has passed after the last edit.
-2. Check for leftover build artifacts (`tsconfig.tsbuildinfo`, `yarn-error.log`) and remove them if present.
-3. Inspect the active branch and pending changes using `git -C <repo> branch --show-current`, `git -C <repo> status -s`, and `git -C <repo> diff` (never pass ad-hoc file paths to `git diff`).
-4. **Release version check (`main` only):** Skip remote/tag version checks on non-`main` feature or integration branches (and in repos without `semantic-release`, such as `ingress-events-ai-kit`). Only when on `main`—or when explicitly checking the current/next released version—inspect local tags via `git -C <repo> tag --sort=-v:refname` (run `git -C <repo> fetch --tags` first only if local tags may be stale). Never edit `"version": "0.0.0-semantically-released"` in `package.json`.
+## 1. Pre-Flight Check
+Before drafting commits or a PR summary:
+1. Inspect active branch and tree status with `git -C <repo> branch --show-current` and `git -C <repo> status -s`.
+2. Review pending changes with whole-repo `git -C <repo> diff` / `diff --stat` (or `diff <base>...HEAD` for PR summaries); single-file `git diff` is fine when targeted. *(Stray build artifacts are cleaned automatically by the `PostToolUse` hook.)*
+3. Confirm verification passed after the last edit: fast inner-loop checks (`validate:check` / `npm test`) for **Mode A**, or a fresh full `validate` (`npm test` in `ingress-events-ai-kit`) for **Mode B**.
 
-## 2. Conventional Commits (`semantic-release`)
-Versions are determined strictly from commit messages on `main`:
-- `feat:` → **minor** bump (`1.16.0` → `1.17.0`)
-- `fix:` → **patch** bump (`1.16.0` → `1.16.1`)
-- `refactor:`, `ci:`, `docs(README):` → **patch** bump (per repo `release.config.cjs`)
-- `BREAKING CHANGE:` in commit footer → **major** bump (`1.16.0` → `2.0.0`)
-- Other `docs:`, `chore:`, `test:`, `style:` → no release bump unless paired with a releasing type
+## 2. Mode A — Branch Checkpoint Commits
+Use on feature/fix branches after each green slice or logical milestone:
+- Keep messages concise (Git 50/72: imperative subject ideally ≤ 50 chars, hard cap 72; brief optional body using short single-line `-m` paragraphs with no literal newlines in shell commands).
+- Split logically distinct changes into atomic commits and stage **explicit file paths only** (never `git add .` or `git add -A`).
+- Skip `semantic-release` tag checks on feature branches and in `ingress-events-ai-kit`.
 
-### Message Style (50/72)
-- Follow Git 50/72 best practices: keep the subject line concise (imperative, ideally ≤ 50 chars, hard cap 72) and summarize the *what/why* at a high level instead of listing every individual UI/code tweak.
-- Keep any optional body brief and ≤ 72 chars per line (prefer a single ≤ 72-char summary sentence or short `-m` paragraphs, with no literal newlines in shell commands so it stays compatible with the single-line command guardrail).
+## 3. Mode B — PR & Release Summary (Squash & Merge Default)
+Use once a branch is ready for a PR (after `review-branch` Outer Gate on Lane 2/3 branches):
+- **Default strategy:** All Ingress Shards repos **Squash & Merge** into `main` using the PR title as the squash commit subject (`main` is the only branch that publishes releases/deployments; PRs run CI checks and build downloadable `dist` artifacts where applicable).
+- **Verify Target PR Title against `semantic-release` rules** *(product repos only; skip tag checks in `ingress-events-ai-kit` and never edit `"version": "0.0.0-semantically-released"`)*:
+  - `feat:` → **minor** bump (`1.16.0` → `1.17.0`)
+  - `fix:`, `refactor:`, `ci:`, `docs(README):` → **patch** bump (per repo `release.config.cjs`)
+  - `feat!:` / `fix!:` or `BREAKING CHANGE:` footer → **major** bump (`1.16.0` → `2.0.0`)
+  - Scope `(no-release)` (e.g., `chore(no-release):`) → **no release**
+  - Other `docs:`, `chore:`, `test:`, `style:` → no release unless paired with a releasing type
+  - *Release tag check (only when on `main` or explicitly requested):* `git -C <repo> tag --sort=-v:refname` (run `git -C <repo> fetch --tags` first only if local tags may be stale).
+- **Breaking-change warning (Squash & Merge):** Because GitHub Squash & Merge uses the PR title as the commit subject, breaking changes **must** either include `!` in the PR title (e.g., `feat!: ...`) or have the `BREAKING CHANGE:` footer pasted into GitHub's squash commit body box.
+- **Rare Rebase & Merge branches:** If a branch will be rebased instead of squashed, every commit on the branch must follow Conventional Commits individually.
+- **Draft PR creation (optional `gh` CLI):**
+  - Check authentication read-only with `gh auth status` (never pass `-t` / `--show-token`).
+  - If authenticated, propose exact gated push + `gh pr create --draft --base <base> --title "<PR title>" --body "<short summary>"` commands (single-line, no literal newlines). Never approve or merge PRs via `gh`—review, approval, and merge stay manual on GitHub.
+  - If `gh` is unavailable or unauthenticated, provide the **PR Title**, short **PR Body**, and GitHub compare URL (`https://github.com/ingress-shards/<repo>/compare/<base>...<branch>?expand=1`).
 
-## 3. Branch & PR Strategy
-- `main` is the **only** branch that publishes releases and deployments.
-- Feature/fix branches and pull requests trigger CI validation checks only; prerelease/alpha versions are never published.
-- Pull requests generate a downloadable `dist` build artifact in GitHub Actions for verification (`npm run preview` or `yarn run preview` where applicable).
+## 4. Output Format & Approval Gate
+Present a concise plan containing:
+- **Mode A:** Logical commit groups, exact commit message(s), and exact `git -C <repo> add <files>` + `git -C <repo> commit -m "..."` commands.
+- **Mode B:** Verified **PR Title**, short **PR Body** (what/why + verification + review summary), and exact `git -C <repo> push -u origin <branch>` + `gh pr create --draft ...` commands (or compare URL fallback).
 
-## 4. Output Format
-Present an implementation plan containing:
-1. Logical commit groups (one handshake may split into multiple atomic commits).
-2. Exact proposed commit message(s) (subject + body/footer where needed).
-3. Exact `git -C <repo> add` and `git -C <repo> commit` (and `push` if requested) commands to run.
-
-Do **not** execute any mutating git commands until the user explicitly replies **"make it so"**.
+Do **not** execute any mutating `git` or `gh` commands until the user explicitly replies **"make it so"**.

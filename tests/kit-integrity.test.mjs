@@ -27,7 +27,7 @@ test('all skills on disk have valid frontmatter, resolving script links, and reg
     .filter((entry) => entry.isDirectory())
     .map((entry) => entry.name);
 
-  assert.ok(skillNames.length >= 5, `Expected at least 5 skills, found ${skillNames.length}`);
+  assert.ok(skillNames.length >= 6, `Expected at least 6 skills, found ${skillNames.length}`);
 
   const rulesText = readFileSync(resolve(KIT_ROOT, 'rules/AGENTS.md'), 'utf8');
   const readmeText = readFileSync(resolve(KIT_ROOT, 'README.md'), 'utf8');

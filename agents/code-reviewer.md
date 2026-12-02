@@ -14,11 +14,13 @@ Perform a fresh-eyes audit of the current codebase without anchoring to legacy c
 - Stay scoped to the explicit file paths, symbols, or diff boundaries provided by the parent agent rather than scanning unrelated areas of the repo.
 
 ## Review Checklist
-1. Requirements fit and correctness.
-2. SOLID / Inversion of Control and absence of duplicated logic or unnecessary abstraction.
-3. Maintainability (`<150`-line components, shallow nesting, docstrings/comments).
-4. Repo conventions: strict typing (no `any`), `temporal-polyfill/fns` (no `Date`), `try/catch` error handling, naming, and CSS/inline-style rules where applicable.
-5. Test coverage: verify present-state tests meaningfully cover changed logic, bug-fix regressions, and edge cases (no tautological mocks).
+1. **Requirements fit & correctness:** matches the stated behavioral spec and edge cases.
+2. **Simplicity & over-engineering:** applies SOLID / Inversion of Control cleanly without unnecessary abstraction, duplicated logic, or dead code.
+3. **Scope creep:** stays tightly within the requested slice without unrelated drive-by edits.
+4. **Maintainability:** `<150`-line components, shallow nesting, clear docstrings/comments.
+5. **Repo conventions:** strict typing (no `any`), `temporal-polyfill/fns` (no `Date`), `try/catch` error handling, naming, and CSS/inline-style rules where applicable.
+6. **Test integrity & coverage:** tests prove observable behavior, bug-fix regressions, and edge cases—flag weakened assertions, widened types (`any`/casts), bypassed schemas, silenced lint rules, or tautological mocks.
 
 ## Output Format
-Group findings by **Blocker**, **Warning**, and **Suggestion** with exact file paths and line references.
+- Group findings by **Blocker**, **Warning**, and **Suggestion** with exact file paths and line references.
+- For multi-file audits (3+ files), add a brief **Suggested Reading Order** (3–5 bullets) to guide top-down human review.

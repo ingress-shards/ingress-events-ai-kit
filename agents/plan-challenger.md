@@ -14,6 +14,8 @@ Adversarially stress-test a proposed implementation plan before any files are ed
 
 ## Output Format
 Return a concise critique covering:
-1. Concrete design flaws, missed edge cases, or broken assumptions against actual repo files.
-2. Over-engineering or unnecessary coupling warnings.
-3. Simpler, lower-risk alternatives worth weighing before `"make it so"`.
+1. **Spec ambiguity & missing scenarios:** unclear requirements, missing observable inputs/outputs, or untested edge cases to clarify before coding.
+2. **Vertical slicing:** oversized slices (> ~300 LOC or coupled concerns) that should split into smaller, independently verifiable checkpoint slices.
+3. **Design flaws & broken assumptions:** concrete contradictions against actual repo files or sibling consumers.
+4. **Over-engineering & coupling:** unnecessary abstractions or avoidable complexity.
+5. **Simpler, lower-risk alternatives** worth weighing before `"make it so"`.

@@ -9,7 +9,7 @@ Shared AI coding rules, on-demand workflow skills, and deterministic command gua
 The three Ingress Shards repositories sit alongside each other as independent Git repositories rather than a single monolith. Without a shared kit, coding standards and release workflows had to be duplicated across each repository and kept in sync manually.
 
 **Ingress Events AI Kit** solves that by keeping one version-controlled source of truth that:
-1. **Reduces context overhead** — Always-on standards stay concise in `rules/AGENTS.md` (with built-in SOLID/IoC guidance, pragmatic Red-Green testing, and 3 scoped read-only `agents/` review/critique roles: `plan-challenger`, `code-reviewer`, and `parity-reviewer`, relying on the active environment's built-in research subagent for exploration), while multi-step runbooks live in 5 on-demand `skills/`.
+1. **Reduces context overhead** — Always-on standards stay concise in `rules/AGENTS.md` (with built-in SOLID/IoC guidance, pragmatic Red-Green testing, and 3 scoped read-only `agents/` review/critique roles: `plan-challenger`, `code-reviewer`, and `parity-reviewer`, relying on the active environment's built-in research subagent for exploration), while multi-step runbooks live in 6 on-demand `skills/`.
 2. **Enforces guardrails cleanly (minimal read-only floor hook)** — A minimal `PreToolUse` hook (`scripts/evaluate-command.mjs`) handles the 3 things rules alone can't: blocking `.secrets` in both shell commands and file-tool `--file` calls (`deny`), requiring `"make it so"` on non-read-only or complex `git`/`gh` commands and `sync.mjs` without `--dry-run` (`force_ask`), and auto-approving simple unchained read-only `git`/`gh` commands and stack-matched whole-repo scripts (`auto_approve` via `scripts/guard-antigravity.mjs` in Antigravity, `allow` via `scripts/guard-claude.mjs` in Claude Code)—requiring zero manual UI setup. A `PostToolUse` hook automatically cleans up stray build artifacts (`tsconfig.tsbuildinfo`, `yarn-error.log`).
 3. **Stays tool-agnostic** — Uses a flat, dual-compatible layout that works out of the box in both **Antigravity** and **Claude Code** while sharing the same rules, skills, and pure Node.js guardrail engine.
 
@@ -38,6 +38,7 @@ ingress-events-ai-kit/
 │   └── guard-claude.mjs            # Thin Claude Code stdin/stdout adapter
 ├── skills/
 │   ├── prepare-commits/SKILL.md    # semantic-release & Conventional Commits workflow
+│   ├── review-branch/SKILL.md      # Pre-PR Outer Gate & Human PR Review Guide
 │   ├── post-release-sync/          # Cross-platform status summary & tag/branch sync across all 4 repos
 │   ├── cross-repo-release/SKILL.md # Local sync-to-siblings.js & SemVer release flow
 │   ├── season-setup/SKILL.md       # Start-of-season code impact check & manifest/blueprint build
@@ -59,7 +60,7 @@ ingress-events-ai-kit/
 | :--- | :--- | :--- |
 | **Node.js 26+ (LTS)** | Required | Running kit guardrail hooks, `sync.mjs`, `init:umbrella`, and `node:test` |
 | **Git** | Required | Repository inspection, branching, worktrees, and `post-release-sync` |
-| **GitHub CLI (`gh`)** | Optional | Programmatic draft PR creation (`gh pr create --draft`) and read-only PR/CI/release checks |
+| **GitHub CLI (`gh`)** | Optional | Programmatic draft PR creation (`gh pr create --draft`) and read-only PR/check inspection (`gh auth status`, `gh pr view`, `gh pr checks`) |
 | **Corepack / Yarn 4** | Repo-specific | TypeScript/Yarn repos (`ingress-events-core`, `iitc-plugin-site-observer`) |
 | **Python 3** | Repo-specific | Geocoding scripts (`season-setup` in `ingress-events-core` / v1 map repo) |
 
