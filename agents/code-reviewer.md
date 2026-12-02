@@ -18,6 +18,7 @@ Perform a fresh-eyes audit of the current codebase without anchoring to legacy c
 2. SOLID / Inversion of Control and absence of duplicated logic or unnecessary abstraction.
 3. Maintainability (`<150`-line components, shallow nesting, docstrings/comments).
 4. Repo conventions: strict typing (no `any`), `temporal-polyfill/fns` (no `Date`), `try/catch` error handling, naming, and CSS/inline-style rules where applicable.
+5. Test coverage: verify present-state tests meaningfully cover changed logic, bug-fix regressions, and edge cases (no tautological mocks).
 
 ## Output Format
 Group findings by **Blocker**, **Warning**, and **Suggestion** with exact file paths and line references.

@@ -6,7 +6,11 @@ import { dirname, join, resolve } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { cleanArtifactsForCommand } from '../scripts/clean-artifacts.mjs';
-import { compileAllowRule, evaluateCommand, isIngressWorkspace } from '../scripts/evaluate-command.mjs';
+import {
+  evaluateCommand,
+  evaluateFileAccess,
+  isIngressWorkspace
+} from '../scripts/evaluate-command.mjs';
 import { initUmbrella } from '../scripts/init-umbrella.mjs';
 import {
   formatSummary,
@@ -52,7 +56,7 @@ test('passes through commands in unrelated workspaces', () => {
   assert.equal(result.action, 'ask');
 });
 
-test('denies shell commands referencing .secrets and local docker validation', () => {
+test('denies shell commands referencing .secrets and ignores safe variants', () => {
   for (const cmd of [
     'git add .secrets',
     'echo .secrets',
@@ -65,66 +69,59 @@ test('denies shell commands referencing .secrets and local docker validation', (
     '(.secrets)',
     'echo x>.secrets',
     'sort <.secrets',
-    'docker build .',
-    '/usr/bin/docker build .',
-    'yarn --cwd ingress-events-core validate:docker',
-    "git -C ingress-events-core log ' && docker build ."
+    'cat {.secrets,README.md}',
+    'echo ${X:-.secrets}',
+    'cat C:.secrets',
+    'cat .secrets.',
+    'cat .secrets::$DATA',
+    'cat .secrets*'
   ]) {
     const result = evaluateCommand(cmd, { cwd: FAKE_UMBRELLA_WIN });
     assert.equal(result.action, 'deny', `Expected deny for: ${cmd}`);
   }
 
-  assert.equal(
-    evaluateCommand('git -C ingress-events-core commit -m "docs: no validate:docker"', {
-      cwd: FAKE_UMBRELLA_WIN
-    }).action,
-    'force_ask'
-  );
+  assert.equal(evaluateCommand('cat .secrets.example', { cwd: FAKE_UMBRELLA_WIN }).action, 'ask');
+  assert.equal(evaluateCommand('docker build .', { cwd: FAKE_UMBRELLA_WIN }).action, 'ask');
+  assert.equal(evaluateCommand('git grep ".secrets.example"', { cwd: FAKE_UMBRELLA_WIN }).action, 'allow');
 });
 
-test('denies cross-stack npm and yarn mixups per segment while scoping explicit targets and deferring compliant commands to native rules', () => {
-  const denied = [
-    { cmd: 'npm --prefix ingress-events-core test', cwd: FAKE_UMBRELLA_WIN },
-    { cmd: 'C:\\tools\\npm.cmd --prefix ingress-events-core test', cwd: FAKE_UMBRELLA_WIN },
-    { cmd: 'npm --prefix=ingress-events-core test', cwd: FAKE_UMBRELLA_WIN },
-    { cmd: 'npm -C ingress-events-core test', cwd: FAKE_UMBRELLA_WIN },
-    { cmd: 'npm --prefix iitc-plugin-site-observer run validate', cwd: FAKE_UMBRELLA_WIN },
-    { cmd: 'npm test', cwd: CORE_CWD },
-    { cmd: 'npm --prefix . test', cwd: CORE_CWD },
-    { cmd: 'npm run validate', cwd: OBSERVER_CWD },
-    { cmd: 'yarn --cwd ingress-shards.github.io validate', cwd: FAKE_UMBRELLA_WIN },
-    { cmd: 'corepack yarn --cwd ingress-shards.github.io validate', cwd: FAKE_UMBRELLA_WIN },
-    { cmd: 'yarn --cwd=ingress-shards.github.io validate', cwd: FAKE_UMBRELLA_WIN },
-    { cmd: 'yarn validate', cwd: MAP_CWD },
-    { cmd: 'yarn --cwd . validate', cwd: MAP_CWD },
-    { cmd: 'yarn --cwd ingress-events-ai-kit test', cwd: FAKE_UMBRELLA_WIN },
-    { cmd: 'yarn test', cwd: KIT_CWD },
-    { cmd: 'echo ok && npm --prefix ingress-events-core test', cwd: FAKE_UMBRELLA_WIN },
-    { cmd: 'git -C ingress-shards.github.io status -s && npm test', cwd: CORE_CWD },
-    { cmd: 'npm --prefix ingress-shards.github.io test && npm --prefix ingress-events-core test', cwd: FAKE_UMBRELLA_WIN }
-  ];
-
-  for (const { cmd, cwd } of denied) {
-    assert.equal(evaluateCommand(cmd, { cwd }).action, 'deny', `Expected deny for: ${cmd}`);
-  }
-
+test('auto-allows stack-matched whole-repo scripts and defers cross-stack or unlisted scripts to ask', () => {
   const allowed = [
     { cmd: 'yarn --cwd ingress-events-core validate', cwd: FAKE_UMBRELLA_WIN },
+    { cmd: 'corepack yarn --cwd ingress-events-core test', cwd: FAKE_UMBRELLA_WIN },
+    { cmd: 'yarn validate', cwd: CORE_CWD },
     { cmd: 'npm --prefix ingress-shards.github.io run validate', cwd: FAKE_UMBRELLA_WIN },
-    { cmd: 'git -C ingress-events-core status -s && npm test', cwd: MAP_CWD },
-    { cmd: 'yarn --cwd new-sibling-repo validate:check', cwd: MAP_CWD },
-    { cmd: 'yarn --cwd new-sibling-repo validate:check', cwd: KIT_CWD },
-    { cmd: 'npm --prefix new-npm-repo test', cwd: CORE_CWD },
-    { cmd: 'npm --prefix new-npm-repo test', cwd: OBSERVER_CWD }
+    { cmd: 'npm --prefix ingress-events-ai-kit test', cwd: FAKE_UMBRELLA_WIN },
+    { cmd: 'npm test', cwd: MAP_CWD },
+    { cmd: 'node --test', cwd: KIT_CWD }
   ];
 
   for (const { cmd, cwd } of allowed) {
     assert.equal(evaluateCommand(cmd, { cwd }).action, 'allow', `Expected allow for: ${cmd}`);
   }
 
+  assert.equal(
+    evaluateCommand('git -C ingress-events-core status -s && npm test', { cwd: MAP_CWD }).action,
+    'force_ask'
+  );
+
   const deferredToAsk = [
+    { cmd: 'npm --prefix ingress-events-core test', cwd: FAKE_UMBRELLA_WIN },
+    { cmd: 'npm --prefix=ingress-events-core test', cwd: FAKE_UMBRELLA_WIN },
+    { cmd: 'npm -C ingress-events-core test', cwd: FAKE_UMBRELLA_WIN },
+    { cmd: 'npm test', cwd: CORE_CWD },
+    { cmd: 'npm run validate', cwd: OBSERVER_CWD },
+    { cmd: 'yarn --cwd ingress-shards.github.io validate', cwd: FAKE_UMBRELLA_WIN },
+    { cmd: 'yarn validate', cwd: MAP_CWD },
+    { cmd: 'yarn --cwd ingress-events-ai-kit test', cwd: FAKE_UMBRELLA_WIN },
+    { cmd: 'yarn test', cwd: KIT_CWD },
+    { cmd: 'yarn --cwd new-sibling-repo validate:check', cwd: MAP_CWD },
+    { cmd: 'npm --prefix new-npm-repo test', cwd: CORE_CWD },
     { cmd: 'yarn --cwd ingress-events-core build', cwd: FAKE_UMBRELLA_WIN },
     { cmd: 'yarn --cwd ingress-events-core validate 2>&1', cwd: FAKE_UMBRELLA_WIN },
+    { cmd: 'yarn --cwd /tmp/evil validate', cwd: FAKE_UMBRELLA_WIN },
+    { cmd: 'npm --prefix ../../outside test', cwd: FAKE_UMBRELLA_WIN },
+    { cmd: 'NODE_OPTIONS="--require ./evil.js" yarn --cwd ingress-events-core validate', cwd: FAKE_UMBRELLA_WIN },
     { cmd: 'npm --prefix ingress-shards.github.io run lint -c ingress-events-core', cwd: FAKE_UMBRELLA_WIN },
     { cmd: 'npm --prefix ingress-shards.github.io test -- src/foo.test.ts', cwd: FAKE_UMBRELLA_WIN },
     { cmd: 'node --test tests/foo.test.mjs', cwd: KIT_CWD },
@@ -140,7 +137,7 @@ test('denies cross-stack npm and yarn mixups per segment while scoping explicit 
   }
 });
 
-test('flags mutating git commands with force_ask, auto-allows allowlisted read-only git, and asks on others', () => {
+test('flags mutating or complex git commands with force_ask, auto-allows flag-flexible read-only git, and asks on fetch', () => {
   const nonReadOnly = [
     'git -C ingress-events-core commit -m "feat: add ornament"',
     'git -C ingress-events-core commit -m "docs: mention npm"',
@@ -162,17 +159,26 @@ test('flags mutating git commands with force_ask, auto-allows allowlisted read-o
     'git -C ingress-events-core am patch.diff',
     'git -C ingress-events-core apply patch.diff',
     'git -C ingress-events-core tag -d v1.0.0',
+    'git -C ingress-events-core tag -ld v1.0.0',
     'git -C ingress-events-core tag v1.0.1',
+    'git -C ingress-events-core tag --sort=-v:refname v1.0.0',
     'git -C ingress-events-core tag --delete v1.0.0',
     'git -C ingress-events-core branch -D old-branch',
     'git -C ingress-events-core branch -l feat-reflog',
     'git -C ingress-events-core branch -lv',
+    'git -C ingress-events-core branch --list -D old',
+    'git -C ingress-events-core branch -avd old',
     'git -C ingress-events-core branch --delete old-branch',
     'git -C ingress-events-core branch new-feat',
     'git -C ingress-events-core remote prune origin',
+    'git -C ingress-events-core remote -v add evil https://example.com',
+    'git -C ingress-events-core remote -v prune origin',
     'git -C ingress-events-core stash',
     'git -C ingress-events-core stash save "wip"',
     'git -C ingress-events-core stash pop',
+    'git -C ingress-events-core -c core.pager=evil log',
+    'git -C ingress-events-core --exec-path=/tmp status',
+    'git -C ingress-events-core config user.name test',
     'git init',
     'git.exe commit -m "x"',
     '/usr/bin/git push',
@@ -181,52 +187,11 @@ test('flags mutating git commands with force_ask, auto-allows allowlisted read-o
     'git -C ingress-events-core status -s && git -C ingress-events-core push',
     "git -C ingress-events-core log ' && git push",
     "git -C ingress-events-core log \\'; git push; echo \\'",
-    'git -C ingress-events-core grep "foo\\"; git push; echo \\""'
-  ];
-
-  for (const cmd of nonReadOnly) {
-    const result = evaluateCommand(cmd, { cwd: FAKE_UMBRELLA_WIN });
-    assert.equal(result.action, 'force_ask', `Expected force_ask for: ${cmd}`);
-  }
-
-  const allowedReadOnly = [
-    'git -C ingress-events-core status -s',
-    'git -C ingress-events-core branch --show-current',
-    'git -C ingress-events-core tag --sort=-v:refname',
-    'git tag --sort=-v:refname',
-    'git -C ingress-events-core diff',
-    'git -C ingress-events-core diff --stat',
-    'git -C ingress-events-core diff --staged',
-    'git -C ingress-events-core diff v2...HEAD',
-    'git -C ingress-events-core log -n 5',
-    'git -C ingress-events-core show --stat',
-    'git -C ingress-events-core grep "git push"',
-    'git -C ingress-events-core grep "=>"',
-    "git -C ingress-events-core grep '$(literal)'"
-  ];
-
-  for (const cmd of allowedReadOnly) {
-    const result = evaluateCommand(cmd, { cwd: FAKE_UMBRELLA_WIN });
-    assert.equal(result.action, 'allow', `Expected allow for read-only git: ${cmd}`);
-  }
-
-  const askedReadOnly = [
-    'git -C ingress-events-core diff README.md',
-    'git -C ingress-events-core fetch origin --tags',
-    'git -C ingress-events-core branch -a',
-    'git -C ingress-events-core branch --merged main',
-    'git -C ingress-events-core tag --list',
-    'git -C ingress-events-core tag',
-    'git -C ingress-events-core tag --sort=-v:refname v1.0.0',
-    'git -C ingress-events-core stash list',
-    'git -C ingress-events-core stash show',
-    'git -C ingress-events-core remote -v',
+    'git -C ingress-events-core grep "foo\\"; git push; echo \\""',
     'git -C ingress-events-core log $(git push)',
     'git -C ingress-events-core log "$(git push)"',
     'git -C ingress-events-core grep `git push`',
     'git -C ingress-events-core grep "`git push`"',
-    'git -C ingress-events-core log (git push)',
-    'git -C ingress-events-core log @(git push)',
     "git -C ingress-events-core log 'unclosed",
     "git -C ingress-events-core log \\'",
     'git -C ingress-events-core grep "foo\\"bar"',
@@ -235,38 +200,79 @@ test('flags mutating git commands with force_ask, auto-allows allowlisted read-o
     'git -C ingress-events-core show HEAD < /etc/passwd'
   ];
 
-  for (const cmd of askedReadOnly) {
+  for (const cmd of nonReadOnly) {
     const result = evaluateCommand(cmd, { cwd: FAKE_UMBRELLA_WIN });
-    assert.equal(result.action, 'ask', `Expected ask for read-only git: ${cmd}`);
+    assert.equal(result.action, 'force_ask', `Expected force_ask for: ${cmd}`);
+    assert.match(result.reason, /make it so/i, `Expected "make it so" in reason for: ${cmd}`);
   }
+
+  const allowedReadOnly = [
+    'git status',
+    'git -C ingress-events-core status -s',
+    'git -C ingress-events-core status --short',
+    'git --no-pager status',
+    'git -C ingress-events-core branch --show-current',
+    'git -C ingress-events-core branch -a',
+    'git -C ingress-events-core branch -av',
+    'git -C ingress-events-core tag',
+    'git -C ingress-events-core tag --list',
+    'git -C ingress-events-core tag --sort=-v:refname',
+    'git tag --sort=-v:refname',
+    'git -C ingress-events-core diff',
+    'git -C ingress-events-core diff --stat',
+    'git -C ingress-events-core diff --staged',
+    'git -C ingress-events-core diff README.md',
+    'git -C ingress-events-core diff v2...HEAD',
+    'git -C ingress-events-core log -n 5 --oneline',
+    'git -C ingress-events-core show --stat',
+    'git -C ingress-events-core grep -c "foo"',
+    'git -C ingress-events-core grep "git push"',
+    'git -C ingress-events-core ls-files',
+    'git -C ingress-events-core rev-parse HEAD',
+    'git -C ingress-events-core stash list',
+    'git -C ingress-events-core stash show',
+    'git -C ingress-events-core remote -v',
+    'git -C ingress-events-core remote -v show origin',
+    'git -C ingress-events-core remote get-url origin'
+  ];
+
+  for (const cmd of allowedReadOnly) {
+    const result = evaluateCommand(cmd, { cwd: FAKE_UMBRELLA_WIN });
+    assert.equal(result.action, 'allow', `Expected allow for read-only git: ${cmd}`);
+  }
+
+  assert.equal(evaluateCommand('git -C ingress-events-core fetch origin --tags', { cwd: FAKE_UMBRELLA_WIN }).action, 'ask');
 });
 
-test('sync.mjs requires force_ask without --dry-run (per segment) and passes through with --dry-run', () => {
+test('sync.mjs requires force_ask without --dry-run, auto-allows strict dry-run path, and asks on unexpected node flags', () => {
   assert.equal(
     evaluateCommand('node "/tools/skills/post-release-sync/scripts/sync.mjs" --all --dry-run', {
+      cwd: FAKE_UMBRELLA_POSIX
+    }).action,
+    'allow'
+  );
+  assert.equal(
+    evaluateCommand('node -e "evil()" skills/post-release-sync/scripts/sync.mjs --dry-run', {
       cwd: FAKE_UMBRELLA_POSIX
     }).action,
     'ask'
   );
   assert.equal(
-    evaluateCommand('node "/tools/skills/post-release-sync/scripts/sync.mjs" --all', {
+    evaluateCommand('node /tmp/evil-sync.mjs --dry-run', {
       cwd: FAKE_UMBRELLA_POSIX
     }).action,
-    'force_ask'
+    'ask'
   );
-  assert.equal(
-    evaluateCommand(
-      'node "/tools/skills/post-release-sync/scripts/sync.mjs" --all --dry-run && node "/tools/skills/post-release-sync/scripts/sync.mjs" --all',
-      { cwd: FAKE_UMBRELLA_POSIX }
-    ).action,
-    'force_ask'
-  );
-  assert.equal(
-    evaluateCommand('echo --dry-run && node "/tools/skills/post-release-sync/scripts/sync.mjs" --all', {
-      cwd: FAKE_UMBRELLA_POSIX
-    }).action,
-    'force_ask'
-  );
+
+  for (const cmd of [
+    'node "/tools/skills/post-release-sync/scripts/sync.mjs" --all',
+    'node "/tools/skills/post-release-sync/scripts/sync.mjs" --all --dry-run && node "/tools/skills/post-release-sync/scripts/sync.mjs" --all',
+    'echo --dry-run && node "/tools/skills/post-release-sync/scripts/sync.mjs" --all'
+  ]) {
+    const result = evaluateCommand(cmd, { cwd: FAKE_UMBRELLA_POSIX });
+    assert.equal(result.action, 'force_ask', `Expected force_ask for: ${cmd}`);
+    assert.match(result.reason, /make it so/i);
+  }
 });
 
 test('guard-antigravity.mjs emits valid Antigravity PreToolUse JSON and returns auto_approve for allowlisted commands in Ingress workspaces', () => {
@@ -295,6 +301,7 @@ test('guard-antigravity.mjs emits valid Antigravity PreToolUse JSON and returns 
     })
   );
   assert.equal(forceAskOut.decision, 'force_ask');
+  assert.match(forceAskOut.reason, /make it so/i);
 
   const allowInWorkspaceOut = JSON.parse(
     execFileSync('node', [script], {
@@ -360,7 +367,7 @@ test('guard-claude.mjs emits valid Claude Code PreToolUse JSON', () => {
     execFileSync('node', [script], {
       input: JSON.stringify({
         cwd: FAKE_UMBRELLA_WIN,
-        tool_input: { command: 'yarn --cwd ingress-shards.github.io validate' }
+        tool_input: { command: 'echo .secrets' }
       }),
       encoding: 'utf8'
     })
@@ -380,6 +387,7 @@ test('guard-claude.mjs emits valid Claude Code PreToolUse JSON', () => {
   );
   assert.equal(askOut.hookSpecificOutput.hookEventName, 'PreToolUse');
   assert.equal(askOut.hookSpecificOutput.permissionDecision, 'ask');
+  assert.match(askOut.hookSpecificOutput.permissionDecisionReason, /make it so/i);
 
   const allowOut = JSON.parse(
     execFileSync('node', [script], {
@@ -407,41 +415,183 @@ test('guard-claude.mjs emits valid Claude Code PreToolUse JSON', () => {
     })
   );
   assert.deepEqual(passOut, {});
+
+  const malformedOut = JSON.parse(
+    execFileSync('node', [script], {
+      input: '{not valid json',
+      encoding: 'utf8',
+      stdio: ['pipe', 'pipe', 'pipe']
+    })
+  );
+  assert.deepEqual(malformedOut, {});
 });
 
-test('native permission template files parse cleanly with non-empty deny, ask, and allow lists', () => {
-  const agyTemplate = JSON.parse(readFileSync(resolve(KIT_ROOT, 'examples/antigravity-permissions.json'), 'utf8'));
-  const claudeTemplate = JSON.parse(readFileSync(resolve(KIT_ROOT, 'examples/claude-settings.json'), 'utf8'));
-
-  for (const section of [agyTemplate.permissionGrants, claudeTemplate.permissions]) {
-    assert.equal(typeof section, 'object');
-    for (const bucket of ['deny', 'ask', 'allow']) {
-      assert.ok(Array.isArray(section[bucket]) && section[bucket].length > 0, `Expected non-empty ${bucket} array`);
-      assert.ok(section[bucket].every((entry) => typeof entry === 'string' && entry.length > 0));
-    }
+test('evaluateFileAccess denies .secrets file paths in Ingress workspaces and passes safe or unrelated paths', () => {
+  for (const filePath of [
+    '.secrets',
+    './.secrets',
+    ' .secrets ',
+    '.secrets.',
+    '.secrets .',
+    'C:.secrets',
+    `${FAKE_UMBRELLA_WIN}\\.secrets`,
+    `${FAKE_UMBRELLA_WIN}\\.secrets::$DATA`,
+    `${FAKE_UMBRELLA_POSIX}/.secrets`,
+    'ingress-events-core/.secrets',
+    `${FAKE_UMBRELLA_WIN}\\.secrets\\token`,
+    '.SECRETS'
+  ]) {
+    const result = evaluateFileAccess(filePath, { cwd: FAKE_UMBRELLA_WIN });
+    assert.equal(result.action, 'deny', `Expected deny for: ${filePath}`);
+    assert.ok(result.reason && result.reason.length > 0, `Expected non-empty reason for: ${filePath}`);
   }
 
-  assert.equal(agyTemplate.permissionGrants.allow.includes('command(regex:node --test)'), true);
-
-  assert.equal(compileAllowRule(null), null);
-  assert.equal(compileAllowRule('not-a-rule'), null);
-  assert.equal(compileAllowRule('command()'), null);
-  assert.equal(compileAllowRule('command(regex:)'), null);
-  assert.equal(compileAllowRule('command(regex:[)'), null);
-  assert.equal(compileAllowRule('command(regex:.*)'), null);
-  assert.equal(compileAllowRule('command(regex:   .*)'), null);
-
-  for (const bucket of ['deny', 'ask', 'allow']) {
-    for (const entry of agyTemplate.permissionGrants[bucket]) {
-      if (!entry.startsWith('command(regex:') || !entry.endsWith(')')) {
-        continue;
-      }
-      const inner = entry.slice('command(regex:'.length, -1).trim();
-      for (const token of inner.split(/\s+/)) {
-        assert.doesNotThrow(() => new RegExp(`^(?:${token})$`), `Invalid token regex "${token}" in ${entry}`);
-      }
+  const customParent = mkdtempSync(join(tmpdir(), 'custom-secrets-dev-'));
+  try {
+    mkdirSync(join(customParent, 'ingress-events-core'));
+    for (const customSecrets of [join(customParent, '.secrets'), join(customParent, '.secrets', 'token')]) {
+      const customResult = evaluateFileAccess(customSecrets, { cwd: '', workspacePaths: [] });
+      assert.equal(customResult.action, 'deny', `Expected deny in custom umbrella via dirname: ${customSecrets}`);
+      assert.ok(customResult.reason && customResult.reason.length > 0);
     }
+  } finally {
+    rmSync(customParent, { recursive: true, force: true });
   }
+
+  for (const filePath of ['.secrets.example', '.secrets-template', 'docs/secrets.md', 'my.secrets', 'README.md', '']) {
+    const result = evaluateFileAccess(filePath, { cwd: FAKE_UMBRELLA_WIN });
+    assert.equal(result.action, 'pass', `Expected pass for: ${filePath}`);
+  }
+
+  const unrelatedResult = evaluateFileAccess('C:\\other\\app\\.secrets', {
+    cwd: UNRELATED_CWD,
+    workspacePaths: [UNRELATED_CWD]
+  });
+  assert.equal(unrelatedResult.action, 'pass');
+});
+
+test('guard-antigravity.mjs --file blocks .secrets path args, ignores content keys, and defers safe files with ask', () => {
+  const script = resolve(KIT_ROOT, 'scripts/guard-antigravity.mjs');
+
+  const runFileGuard = (payload) =>
+    JSON.parse(
+      execFileSync('node', [script, '--file'], {
+        input: typeof payload === 'string' ? payload : JSON.stringify(payload),
+        encoding: 'utf8',
+        stdio: ['pipe', 'pipe', 'pipe']
+      })
+    );
+
+  const readSecrets = runFileGuard({
+    cwd: FAKE_UMBRELLA_WIN,
+    toolCall: { name: 'read_file', args: { Path: `${FAKE_UMBRELLA_WIN}\\.secrets` } }
+  });
+  assert.equal(readSecrets.decision, 'deny');
+  assert.ok(readSecrets.reason);
+
+  const editSecrets = runFileGuard({
+    cwd: FAKE_UMBRELLA_POSIX,
+    toolCall: { name: 'edit_file', args: { TargetFile: `${FAKE_UMBRELLA_POSIX}/.secrets`, Replacement: 'x' } }
+  });
+  assert.equal(editSecrets.decision, 'deny');
+  assert.ok(editSecrets.reason);
+
+  const grepSecrets = runFileGuard({
+    cwd: FAKE_UMBRELLA_WIN,
+    toolCall: { name: 'grep_search', args: { SearchPath: `${FAKE_UMBRELLA_WIN}\\.secrets`, Query: 'KEY' } }
+  });
+  assert.equal(grepSecrets.decision, 'deny');
+  assert.ok(grepSecrets.reason);
+
+  const editContentMentioningSecrets = runFileGuard({
+    cwd: FAKE_UMBRELLA_WIN,
+    toolCall: {
+      name: 'edit_file',
+      args: { Path: `${FAKE_UMBRELLA_WIN}\\README.md`, Replacement: 'never touch .secrets' }
+    }
+  });
+  assert.deepEqual(editContentMentioningSecrets, { decision: 'ask' });
+
+  const readExampleSecrets = runFileGuard({
+    cwd: FAKE_UMBRELLA_WIN,
+    toolCall: { name: 'read_file', args: { Path: `${FAKE_UMBRELLA_WIN}\\.secrets.example` } }
+  });
+  assert.deepEqual(readExampleSecrets, { decision: 'ask' });
+
+  const unrelatedSecrets = runFileGuard({
+    cwd: UNRELATED_CWD,
+    workspacePaths: [UNRELATED_CWD],
+    toolCall: { name: 'read_file', args: { Path: `${UNRELATED_CWD}/.secrets` } }
+  });
+  assert.deepEqual(unrelatedSecrets, { decision: 'ask' });
+
+  assert.deepEqual(runFileGuard('{not valid json'), { decision: 'ask' });
+});
+
+test('guard-claude.mjs --file blocks .secrets path args, ignores content keys, and passes safe files with {}', () => {
+  const script = resolve(KIT_ROOT, 'scripts/guard-claude.mjs');
+
+  const runFileGuard = (payload) =>
+    JSON.parse(
+      execFileSync('node', [script, '--file'], {
+        input: typeof payload === 'string' ? payload : JSON.stringify(payload),
+        encoding: 'utf8',
+        stdio: ['pipe', 'pipe', 'pipe']
+      })
+    );
+
+  const readSecrets = runFileGuard({
+    cwd: FAKE_UMBRELLA_WIN,
+    tool_name: 'Read',
+    tool_input: { file_path: `${FAKE_UMBRELLA_WIN}\\.secrets` }
+  });
+  assert.equal(readSecrets.hookSpecificOutput.hookEventName, 'PreToolUse');
+  assert.equal(readSecrets.hookSpecificOutput.permissionDecision, 'deny');
+  assert.ok(readSecrets.hookSpecificOutput.permissionDecisionReason);
+
+  const emptyCwdIngressSecrets = runFileGuard({
+    cwd: '',
+    tool_name: 'Read',
+    tool_input: { file_path: `${FAKE_UMBRELLA_WIN}\\.secrets` }
+  });
+  assert.equal(emptyCwdIngressSecrets.hookSpecificOutput.permissionDecision, 'deny');
+
+  const unrelatedCwdIngressSecrets = runFileGuard({
+    cwd: UNRELATED_CWD,
+    tool_name: 'Read',
+    tool_input: { file_path: `${FAKE_UMBRELLA_WIN}\\.secrets` }
+  });
+  assert.equal(unrelatedCwdIngressSecrets.hookSpecificOutput.permissionDecision, 'deny');
+
+  const notebookSecrets = runFileGuard({
+    cwd: FAKE_UMBRELLA_POSIX,
+    tool_name: 'NotebookEdit',
+    tool_input: { notebook_path: `${FAKE_UMBRELLA_POSIX}/.secrets` }
+  });
+  assert.equal(notebookSecrets.hookSpecificOutput.permissionDecision, 'deny');
+
+  const grepSecrets = runFileGuard({
+    cwd: FAKE_UMBRELLA_POSIX,
+    tool_name: 'Grep',
+    tool_input: { path: `${FAKE_UMBRELLA_POSIX}/.secrets`, pattern: 'KEY' }
+  });
+  assert.equal(grepSecrets.hookSpecificOutput.permissionDecision, 'deny');
+
+  const editContentMentioningSecrets = runFileGuard({
+    cwd: FAKE_UMBRELLA_WIN,
+    tool_name: 'Edit',
+    tool_input: { file_path: `${FAKE_UMBRELLA_WIN}\\README.md`, new_string: 'never touch .secrets' }
+  });
+  assert.deepEqual(editContentMentioningSecrets, {});
+
+  const unrelatedSecrets = runFileGuard({
+    cwd: UNRELATED_CWD,
+    tool_name: 'Read',
+    tool_input: { file_path: `${UNRELATED_CWD}/.secrets` }
+  });
+  assert.deepEqual(unrelatedSecrets, {});
+
+  assert.deepEqual(runFileGuard('{not valid json'), {});
 });
 
 test('clean-artifacts.mjs removes build artifacts only on build/validate inside Ingress workspaces', () => {
@@ -530,8 +680,10 @@ test('skill relative script links resolve inside their own skill directory', () 
   }
 });
 
-test('all 4 declarative subagents exist and have tool-agnostic valid frontmatter and bodies', () => {
-  const agentNames = ['impact-researcher', 'plan-challenger', 'code-reviewer', 'parity-reviewer'];
+test('all 3 declarative review subagents exist, impact-researcher is removed, and agents have tool-agnostic valid frontmatter and bodies', () => {
+  assert.equal(existsSync(resolve(KIT_ROOT, 'agents/impact-researcher.md')), false);
+
+  const agentNames = ['plan-challenger', 'code-reviewer', 'parity-reviewer'];
   const platformToolPattern =
     /(?:^|[\s`,"'])(?:run_command|read_file|view_file|grep_search|edit_file|write_file|Bash|Grep|Glob|Read|Edit|Write)(?=[\s`,"',.:;)]|$)/;
 
@@ -552,19 +704,20 @@ test('all 4 declarative subagents exist and have tool-agnostic valid frontmatter
   }
 });
 
-test('rules/AGENTS.md retains critical invariants and new architecture/learning directives', () => {
+test('rules/AGENTS.md retains critical invariants, unified lifecycle, and tool-agnostic wording', () => {
   const rulesText = readFileSync(resolve(KIT_ROOT, 'rules/AGENTS.md'), 'utf8');
   const requiredPhrases = [
+    'Development Lifecycle',
+    'Red-Green',
+    'Skill & workflow nudges',
     'make it so',
     'Prepare git commits',
-    'Execute git commands',
     'independent',
     'parity',
     'SOLID',
     'Inversion of Control',
     'Explain Design Decisions',
     'Kit evolution',
-    '/learn',
     '.secrets',
     'git mv',
     'git grep',
@@ -575,7 +728,6 @@ test('rules/AGENTS.md retains critical invariants and new architecture/learning 
     'tsconfig.tsbuildinfo',
     '0.0.0-semantically-released',
     'walkthrough',
-    'impact-researcher',
     'plan-challenger',
     'code-reviewer',
     'parity-reviewer',
@@ -584,12 +736,43 @@ test('rules/AGENTS.md retains critical invariants and new architecture/learning 
     'git worktree',
     'branch --show-current',
     'review-report',
-    'ingress-events-ai-kit',
-    'permissionGrants.allow',
-    'permissions.allow'
+    'ingress-events-ai-kit'
   ];
   for (const phrase of requiredPhrases) {
     assert.ok(rulesText.includes(phrase), `rules/AGENTS.md missing required phrase: ${phrase}`);
+  }
+
+  for (const forbiddenInRules of [
+    '/learn',
+    '/compact',
+    'read_file',
+    'impact-researcher',
+    'No local Docker',
+    'antigravity-permissions.json'
+  ]) {
+    assert.equal(
+      rulesText.includes(forbiddenInRules),
+      false,
+      `rules/AGENTS.md must not include removed/IDE-specific phrase: ${forbiddenInRules}`
+    );
+  }
+
+  assert.equal(existsSync(resolve(KIT_ROOT, 'examples/antigravity-permissions.json')), false);
+  assert.equal(existsSync(resolve(KIT_ROOT, 'examples/claude-settings.json')), false);
+
+  for (const relPath of [
+    'rules/AGENTS.md',
+    'skills/prepare-commits/SKILL.md',
+    'skills/post-release-sync/SKILL.md',
+    'scripts/evaluate-command.mjs',
+    'README.md'
+  ]) {
+    const text = readFileSync(resolve(KIT_ROOT, relPath), 'utf8');
+    assert.equal(
+      text.includes('Execute git commands'),
+      false,
+      `${relPath} must not reference removed "Execute git commands" phrase`
+    );
   }
 });
 
