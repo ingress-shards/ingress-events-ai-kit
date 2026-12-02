@@ -97,7 +97,15 @@ test('rules/AGENTS.md retains core invariants and avoids IDE-specific leakage', 
     'validate:check',
     'git worktree',
     'branch --show-current',
-    'ingress-events-ai-kit'
+    'ingress-events-ai-kit',
+    'Lane 1',
+    'Lane 2',
+    'Lane 3',
+    'Outer Gate',
+    'Review Brief',
+    'Squash & Merge',
+    'Target PR Title',
+    'PostToolUse'
   ];
   for (const phrase of requiredInvariants) {
     assert.ok(rulesText.includes(phrase), `rules/AGENTS.md missing required invariant: ${phrase}`);
@@ -113,7 +121,8 @@ test('rules/AGENTS.md retains core invariants and avoids IDE-specific leakage', 
     'run_command',
     'impact-researcher',
     'antigravity-permissions.json',
-    'Execute git commands'
+    'Execute git commands',
+    'git diff <file>'
   ]) {
     assert.equal(
       rulesText.includes(forbidden),
@@ -121,6 +130,12 @@ test('rules/AGENTS.md retains core invariants and avoids IDE-specific leakage', 
       `rules/AGENTS.md must not include removed/IDE-specific phrase: ${forbidden}`
     );
   }
+
+  assert.equal(
+    /\b(?:flash|inherit)\b/.test(rulesText),
+    false,
+    'rules/AGENTS.md must not include IDE-specific model names (flash/inherit)'
+  );
 });
 
 test('no personal usernames or machine-specific paths exist in ingress-events-ai-kit files', () => {
