@@ -33,6 +33,7 @@ try {
     if (result.action === 'deny' || result.action === 'force_ask' || result.action === 'allow') {
       emitDecision(result.action === 'force_ask' ? 'ask' : result.action, result.reason);
     } else {
+      // Intentional {} passthrough on generic ask so native Claude Code permission rules still apply.
       process.stdout.write(JSON.stringify({}));
     }
   }

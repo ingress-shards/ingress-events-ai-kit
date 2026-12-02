@@ -10,7 +10,7 @@ The three Ingress Shards repositories sit alongside each other as independent Gi
 
 **Ingress Events AI Kit** solves that by keeping one version-controlled source of truth that:
 1. **Reduces context overhead** — Always-on standards stay concise in `rules/AGENTS.md` (with built-in SOLID/IoC guidance, pragmatic Red-Green testing, and 3 scoped read-only `agents/` review/critique roles: `plan-challenger`, `code-reviewer`, and `parity-reviewer`, relying on the active environment's built-in research subagent for exploration), while multi-step runbooks live in 5 on-demand `skills/`.
-2. **Enforces guardrails cleanly (minimal read-only floor hook)** — A minimal `PreToolUse` hook (`scripts/evaluate-command.mjs`) handles the 3 things rules alone can't: blocking `.secrets` in both shell commands and file-tool `--file` calls (`deny`), requiring `"make it so"` on non-read-only or complex `git` commands and `sync.mjs` without `--dry-run` (`force_ask`), and auto-approving simple unchained read-only `git` commands (with any safe flags) and stack-matched whole-repo validation scripts (`auto_approve` via `scripts/guard-antigravity.mjs` in Antigravity, `allow` via `scripts/guard-claude.mjs` in Claude Code)—requiring zero manual UI setup. A `PostToolUse` hook automatically cleans up stray build artifacts (`tsconfig.tsbuildinfo`, `yarn-error.log`).
+2. **Enforces guardrails cleanly (minimal read-only floor hook)** — A minimal `PreToolUse` hook (`scripts/evaluate-command.mjs`) handles the 3 things rules alone can't: blocking `.secrets` in both shell commands and file-tool `--file` calls (`deny`), requiring `"make it so"` on non-read-only or complex `git`/`gh` commands and `sync.mjs` without `--dry-run` (`force_ask`), and auto-approving simple unchained read-only `git`/`gh` commands and stack-matched whole-repo scripts (`auto_approve` via `scripts/guard-antigravity.mjs` in Antigravity, `allow` via `scripts/guard-claude.mjs` in Claude Code)—requiring zero manual UI setup. A `PostToolUse` hook automatically cleans up stray build artifacts (`tsconfig.tsbuildinfo`, `yarn-error.log`).
 3. **Stays tool-agnostic** — Uses a flat, dual-compatible layout that works out of the box in both **Antigravity** and **Claude Code** while sharing the same rules, skills, and pure Node.js guardrail engine.
 
 ---
@@ -19,6 +19,7 @@ The three Ingress Shards repositories sit alongside each other as independent Gi
 
 ```text
 ingress-events-ai-kit/
+├── AGENTS.md                       # Kit-specific stack, versioning & test layout conventions
 ├── plugin.json                     # Antigravity plugin manifest
 ├── hooks.json                      # Antigravity PreToolUse & PostToolUse hooks (cwd = plugin root)
 ├── .claude-plugin/plugin.json      # Claude Code plugin manifest
@@ -42,9 +43,25 @@ ingress-events-ai-kit/
 │   ├── season-setup/SKILL.md       # Start-of-season code impact check & manifest/blueprint build
 │   └── weekend-data-update/SKILL.md# Post-weekend raw data ingestion & validation
 ├── tests/
-│   └── evaluate-command.test.mjs   # Built-in node:test suite
+│   ├── evaluate-command.test.mjs   # Core command & file guardrail unit tests
+│   ├── hooks.test.mjs              # Antigravity/Claude hook & clean-artifacts tests
+│   ├── sync.test.mjs               # post-release-sync CLI & git integration tests
+│   ├── init-umbrella.test.mjs      # Umbrella workspace generator tests
+│   └── kit-integrity.test.mjs      # Manifest, skill/agent registration, and safety scans
 └── package.json                    # Minimal ESM manifest ("test", "init:umbrella")
 ```
+
+---
+
+## Expected Tools / Prerequisites
+
+| Tool | Requirement | Used For |
+| :--- | :--- | :--- |
+| **Node.js 26+ (LTS)** | Required | Running kit guardrail hooks, `sync.mjs`, `init:umbrella`, and `node:test` |
+| **Git** | Required | Repository inspection, branching, worktrees, and `post-release-sync` |
+| **GitHub CLI (`gh`)** | Optional | Programmatic draft PR creation (`gh pr create --draft`) and read-only PR/CI/release checks |
+| **Corepack / Yarn 4** | Repo-specific | TypeScript/Yarn repos (`ingress-events-core`, `iitc-plugin-site-observer`) |
+| **Python 3** | Repo-specific | Geocoding scripts (`season-setup` in `ingress-events-core` / v1 map repo) |
 
 ---
 
@@ -120,10 +137,10 @@ The `PreToolUse` hook (`scripts/evaluate-command.mjs`) is a **workspace-scoped c
 | Rule | Action | Why |
 | :--- | :--- | :--- |
 | Shell commands or file tools (`--file`) targeting `.secrets` | **Deny** | Prevent secret values leaking, being modified, or being staged |
-| Non-read-only or complex `git` commands | **Force Ask** | Require explicit `"make it so"` approval |
+| Non-read-only or complex `git` / `gh` commands (including `gh auth status --show-token`) | **Force Ask** | Require explicit `"make it so"` approval |
 | `sync.mjs` invoked without `--dry-run` (or chained) | **Force Ask** | Executes mutating git commands across repos |
-| Simple unchained stack-matched whole-repo checks (`validate`, `lint`, `test`), `sync.mjs --dry-run`, and read-only `git` subcommands (`status`, `diff`, `log`, `show`, `grep`, `ls-files`, `rev-parse`, read-only `branch`/`tag`/`stash`/`remote`) | **Auto-Approve (`auto_approve` / `allow`)** | Zero-prompt execution for safe whole-repo checks and flag-flexible read-only `git` |
-| All other commands (unlisted scripts, cross-stack commands, `git fetch`, chained non-git commands, etc.) | **Ask** (with `reason`) | Attaches `Not in ingress-events-ai-kit allowlist (evaluate-command).` so prompts prove the hook ran (missing reason = bypassed hook) |
+| Simple unchained stack-matched whole-repo scripts (`validate`, `validate:check`, `lint`, `test`, `test:unit`, `build`, `generate`, `prepare:data`), `sync.mjs --dry-run`, read-only `git` subcommands, and read-only `gh` inspection (`auth status` without `--show-token`, `pr view`, `pr checks`; PR review/approval/merge stays manual on GitHub) | **Auto-Approve (`auto_approve` / `allow`)** | Zero-prompt execution for safe whole-repo checks and read-only `git`/`gh` inspection |
+| All other commands (unlisted scripts, cross-stack commands, `git fetch`, chained non-git/gh commands, etc.) | **Ask** (`reason` in Antigravity / `{}` in Claude Code) | Antigravity attaches `Not in ingress-events-ai-kit allowlist (evaluate-command).` so prompts prove the hook ran; Claude Code emits `{}` passthrough so native permission rules still apply |
 | `PostToolUse` after `build` / `validate` (`scripts/clean-artifacts.mjs`) | **Auto-clean** | Removes stray `tsconfig.tsbuildinfo` & `yarn-error.log` |
 
 ---
