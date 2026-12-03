@@ -6,6 +6,7 @@
   "repository": "https://github.com/ingress-shards/ingress-events-ai-kit",
   "suggestedPrompts": [
     "Prepare git commits for the current changes",
+    "Review the current branch before opening a PR",
     "Walk through cross-repo release steps for ingress-events-core",
     "Sync all repositories after a release"
   ]

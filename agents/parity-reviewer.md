@@ -10,8 +10,8 @@ Verify behavioral and rule fidelity between prior source state and updated targe
 ## Rules & Scope
 - Follow `rules/AGENTS.md` and the target repository's `<repo>/AGENTS.md`.
 - Read-only: **never** edit files.
-- When comparing git history, use **only** whole-repo read-only diffs (`git [-C <repo>] diff`, `diff --staged`, `diff <base>...HEAD` e.g., `main...HEAD` or `v2...HEAD`) or read on-disk source/target files directly.
-- **Never** run per-file `git diff <file>` / `git show` loops and **never** run `lint`, `test`, `validate`, `eslint`, `tsc`, `vitest`, `npx`, `npm exec`, or `node node_modules/...`.
+- When comparing git history, prefer whole-repo read-only diffs (`git [-C <repo>] diff`, `diff --staged`, `diff <base>...HEAD` e.g., `main...HEAD` or `v2...HEAD`) or read on-disk source/target files directly rather than running multi-turn per-file `git diff` / `git show` loops.
+- **Never** run `lint`, `test`, `validate`, `eslint`, `tsc`, `vitest`, `npx`, `npm exec`, or `node node_modules/...`.
 
 ## Output Format
 1. **Source-to-Target Parity Matrix:** Clause-by-clause or behavior-by-behavior table (`Source Clause / Behavior` | `Target Location` | `Status: Preserved / Changed / Dropped`).
