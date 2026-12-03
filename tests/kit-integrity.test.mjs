@@ -7,6 +7,17 @@ import { fileURLToPath } from 'node:url';
 const TEST_DIR = dirname(fileURLToPath(import.meta.url));
 const KIT_ROOT = resolve(TEST_DIR, '..');
 
+const PLATFORM_TOOL_RE =
+  /\b(?:run_command|read_file|view_file|grep_search|edit_file|write_file|write_to_file|replace_file_content|multi_replace_file_content)\b|`(?:Bash|Grep|Glob|Read|Edit|Write|MultiEdit|NotebookEdit)`/;
+const IDE_SLASH_RE = /(?:^|[\s`"'(])\/(?:learn|compact|grill-me)\b/;
+const IDE_MODEL_RE = /\b(?:flash|inherit)\b/;
+
+function assertToolAgnostic(content, label) {
+  assert.equal(PLATFORM_TOOL_RE.test(content), false, `Found platform-specific tool name in ${label}`);
+  assert.equal(IDE_SLASH_RE.test(content), false, `Found IDE-specific slash command in ${label}`);
+  assert.equal(IDE_MODEL_RE.test(content), false, `Found IDE-specific model name in ${label}`);
+}
+
 test('manifests parse cleanly, versions match, and kit AGENTS.md exists', () => {
   const parsed = {};
   for (const relPath of ['package.json', 'plugin.json', '.claude-plugin/plugin.json', 'hooks.json', 'hooks/hooks.json']) {
@@ -21,7 +32,7 @@ test('manifests parse cleanly, versions match, and kit AGENTS.md exists', () => 
   assert.equal(existsSync(resolve(KIT_ROOT, 'AGENTS.md')), true);
 });
 
-test('all skills on disk have valid frontmatter, resolving script links, and registration in rules and README', () => {
+test('all skills on disk have valid frontmatter, tool-agnostic copy, resolving script links, and registration in rules and README', () => {
   const skillsDir = resolve(KIT_ROOT, 'skills');
   const skillNames = readdirSync(skillsDir, { withFileTypes: true })
     .filter((entry) => entry.isDirectory())
@@ -40,6 +51,7 @@ test('all skills on disk have valid frontmatter, resolving script links, and reg
     assert.match(content, /^---\r?\n[\s\S]*?\r?\n---/, `Missing YAML frontmatter in ${skillName}`);
     assert.match(content, new RegExp(`^name:\\s*${skillName}\\s*$`, 'm'), `Mismatched name in ${skillName}`);
     assert.match(content, /^description:\s*\S+/m, `Missing description in ${skillName}`);
+    assertToolAgnostic(content, `skills/${skillName}/SKILL.md`);
 
     for (const match of content.matchAll(/\]\(\.\/(scripts\/[^)]+)\)/g)) {
       const scriptPath = resolve(skillDir, match[1]);
@@ -61,8 +73,6 @@ test('all agents on disk have tool-agnostic valid frontmatter and registration i
 
   const rulesText = readFileSync(resolve(KIT_ROOT, 'rules/AGENTS.md'), 'utf8');
   const readmeText = readFileSync(resolve(KIT_ROOT, 'README.md'), 'utf8');
-  const platformToolPattern =
-    /\b(?:run_command|read_file|view_file|grep_search|edit_file|write_file|write_to_file|replace_file_content|multi_replace_file_content)\b|`(?:Bash|Grep|Glob|Read|Edit|Write|MultiEdit|NotebookEdit)`/;
 
   for (const fileName of agentFiles) {
     const agentName = fileName.replace(/\.md$/, '');
@@ -76,13 +86,13 @@ test('all agents on disk have tool-agnostic valid frontmatter and registration i
     assert.deepEqual(keys, ['name', 'description'], `Frontmatter keys in ${fileName} must be strictly name and description`);
     assert.match(fmMatch[1], new RegExp(`^name:\\s*${agentName}\\s*$`, 'm'));
     assert.match(fmMatch[1], /^description:\s*\S+/m);
-    assert.equal(platformToolPattern.test(content), false, `Found platform-specific tool name in ${fileName}`);
+    assertToolAgnostic(content, `agents/${fileName}`);
     assert.ok(rulesText.includes(agentName), `rules/AGENTS.md must reference agent: ${agentName}`);
     assert.ok(readmeText.includes(agentName), `README.md must reference agent: ${agentName}`);
   }
 });
 
-test('rules/AGENTS.md retains core invariants and avoids IDE-specific leakage', () => {
+test('rules/AGENTS.md retains core invariants and kit docs avoid legacy/IDE-specific leakage', () => {
   const rulesText = readFileSync(resolve(KIT_ROOT, 'rules/AGENTS.md'), 'utf8');
   const requiredInvariants = [
     'Development Lifecycle',
@@ -105,23 +115,25 @@ test('rules/AGENTS.md retains core invariants and avoids IDE-specific leakage', 
     'Review Brief',
     'Squash & Merge',
     'Target PR Title',
-    'PostToolUse'
+    'PostToolUse',
+    'Prepare git commits',
+    'Explain Design Decisions',
+    'Kit evolution',
+    'git mv',
+    'git grep',
+    'eslint.config.js',
+    'main...HEAD',
+    'parity'
   ];
   for (const phrase of requiredInvariants) {
     assert.ok(rulesText.includes(phrase), `rules/AGENTS.md missing required invariant: ${phrase}`);
   }
 
+  assertToolAgnostic(rulesText, 'rules/AGENTS.md');
+
   for (const forbidden of [
-    '/learn',
-    '/compact',
-    '/grill-me',
-    'read_file',
-    'edit_file',
-    'write_file',
-    'run_command',
     'impact-researcher',
     'antigravity-permissions.json',
-    'Execute git commands',
     'git diff <file>'
   ]) {
     assert.equal(
@@ -131,15 +143,25 @@ test('rules/AGENTS.md retains core invariants and avoids IDE-specific leakage', 
     );
   }
 
-  assert.equal(
-    /\b(?:flash|inherit)\b/.test(rulesText),
-    false,
-    'rules/AGENTS.md must not include IDE-specific model names (flash/inherit)'
-  );
+  for (const relPath of [
+    'rules/AGENTS.md',
+    'skills/prepare-commits/SKILL.md',
+    'skills/post-release-sync/SKILL.md',
+    'scripts/evaluate-command.mjs',
+    'README.md'
+  ]) {
+    const fileText = readFileSync(resolve(KIT_ROOT, relPath), 'utf8');
+    assert.equal(
+      fileText.includes('Execute git commands'),
+      false,
+      `${relPath} must not include removed trigger phrase: Execute git commands`
+    );
+  }
 });
 
-test('no personal usernames or machine-specific paths exist in ingress-events-ai-kit files', () => {
-  const forbiddenPattern = new RegExp(`Users[\\\\/]Lew` + `is|yeggs-git` + `hub`, 'i');
+test('no personal home paths exist in ingress-events-ai-kit files', () => {
+  const personalPathPattern =
+    /(?:[A-Z]:[\\/]+Users[\\/]+|(?:^|[\s"'`(])\/(?:Users|home)\/)(?!<you>\b)[a-z0-9._-]+/i;
   const filesToCheck = [];
 
   function collectFiles(dir) {
@@ -150,7 +172,7 @@ test('no personal usernames or machine-specific paths exist in ingress-events-ai
       const fullPath = join(dir, entry.name);
       if (entry.isDirectory()) {
         collectFiles(fullPath);
-      } else if (/\.(md|mjs|json)$/i.test(entry.name)) {
+      } else if (/\.(md|mjs|cjs|js|json|ya?ml)$/i.test(entry.name)) {
         filesToCheck.push(fullPath);
       }
     }
@@ -159,6 +181,6 @@ test('no personal usernames or machine-specific paths exist in ingress-events-ai
   collectFiles(KIT_ROOT);
   for (const filePath of filesToCheck) {
     const text = readFileSync(filePath, 'utf8');
-    assert.equal(forbiddenPattern.test(text), false, `Found hardcoded personal path in ${filePath}`);
+    assert.equal(personalPathPattern.test(text), false, `Found personal home path in ${filePath}`);
   }
 });

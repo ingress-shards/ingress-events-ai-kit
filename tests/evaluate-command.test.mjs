@@ -236,43 +236,19 @@ test('flags mutating or complex git commands with force_ask, auto-allows flag-fl
   assert.equal(evaluateCommand('git -C ingress-events-core fetch origin --tags', { cwd: FAKE_UMBRELLA_WIN }).action, 'ask');
 });
 
-test('auto-allows read-only gh inspection and flags mutating or complex gh commands with force_ask', () => {
-  const allowedGh = [
-    'gh pr view 42',
+test('flags all gh commands with force_ask', () => {
+  for (const cmd of [
+    'gh auth status',
     'gh pr view 42 --repo ingress-shards/ingress-events-core',
     'gh pr checks 42',
-    'gh auth status'
-  ];
-
-  for (const cmd of allowedGh) {
-    const result = evaluateCommand(cmd, { cwd: FAKE_UMBRELLA_WIN });
-    assert.equal(result.action, 'allow', `Expected allow for read-only gh: ${cmd}`);
-  }
-
-  const gatedGh = [
     'gh pr create --draft --title "feat: test"',
-    'gh pr review 42 --approve',
     'gh pr merge 42 --squash',
-    'gh pr edit 42 --title "x"',
-    'gh pr close 42',
-    'gh pr list',
-    'gh run list --limit 5',
-    'gh release list',
-    'gh release create v1.0.0',
-    'gh api repos/x/y',
-    'gh auth login',
-    'gh auth token',
-    'gh auth status --show-token',
-    'gh auth status -t',
-    'gh auth status --show-token=true',
     'gh.exe pr create',
     '/usr/bin/gh pr create',
     'FOO=1 gh pr list',
     'gh pr list && gh pr merge 1',
     'gh pr view $(whoami)'
-  ];
-
-  for (const cmd of gatedGh) {
+  ]) {
     const result = evaluateCommand(cmd, { cwd: FAKE_UMBRELLA_WIN });
     assert.equal(result.action, 'force_ask', `Expected force_ask for: ${cmd}`);
     assert.match(result.reason, /make it so/i, `Expected "make it so" in reason for: ${cmd}`);

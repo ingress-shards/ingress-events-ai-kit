@@ -23,7 +23,7 @@ Use on feature/fix branches after each green slice or logical milestone:
 
 ## 3. Mode B — PR & Release Summary (Squash & Merge Default)
 Use once a branch is ready for a PR (after `review-branch` Outer Gate on Lane 2/3 branches):
-- **Default strategy:** All Ingress Shards repos **Squash & Merge** into `main` using the PR title as the squash commit subject (`main` is the only branch that publishes releases/deployments; PRs run CI checks and build downloadable `dist` artifacts where applicable).
+- **Default strategy:** All Ingress Shards repos **Squash & Merge** into `main` using the PR title as the squash commit subject (`main` is the only branch that publishes releases/deployments; prerelease/alpha versions are never published; PRs run CI checks and build downloadable `dist` artifacts where applicable).
 - **Verify Target PR Title against `semantic-release` rules** *(product repos only; skip tag checks in `ingress-events-ai-kit` and never edit `"version": "0.0.0-semantically-released"`)*:
   - `feat:` → **minor** bump (`1.16.0` → `1.17.0`)
   - `fix:`, `refactor:`, `ci:`, `docs(README):` → **patch** bump (per repo `release.config.cjs`)
@@ -34,13 +34,13 @@ Use once a branch is ready for a PR (after `review-branch` Outer Gate on Lane 2/
 - **Breaking-change warning (Squash & Merge):** Because GitHub Squash & Merge uses the PR title as the commit subject, breaking changes **must** either include `!` in the PR title (e.g., `feat!: ...`) or have the `BREAKING CHANGE:` footer pasted into GitHub's squash commit body box.
 - **Rare Rebase & Merge branches:** If a branch will be rebased instead of squashed, every commit on the branch must follow Conventional Commits individually.
 - **Draft PR creation (optional `gh` CLI):**
-  - Check authentication read-only with `gh auth status` (never pass `-t` / `--show-token`).
-  - If authenticated, propose exact gated push + `gh pr create --draft --base <base> --title "<PR title>" --body "<short summary>"` commands (single-line, no literal newlines). Never approve or merge PRs via `gh`—review, approval, and merge stay manual on GitHub.
+  - Check authentication with `gh auth status` (never pass `-t` / `--show-token`).
+  - If authenticated, propose exact gated push + `gh pr create --draft --repo ingress-shards/<repo> --base <base> --head <branch> --title "<PR title>" --body "<short summary>"` commands (single-line, no literal newlines). Never approve or merge PRs via `gh`—review, approval, and merge stay manual on GitHub.
   - If `gh` is unavailable or unauthenticated, provide the **PR Title**, short **PR Body**, and GitHub compare URL (`https://github.com/ingress-shards/<repo>/compare/<base>...<branch>?expand=1`).
 
 ## 4. Output Format & Approval Gate
 Present a concise plan containing:
 - **Mode A:** Logical commit groups, exact commit message(s), and exact `git -C <repo> add <files>` + `git -C <repo> commit -m "..."` commands.
-- **Mode B:** Verified **PR Title**, short **PR Body** (what/why + verification + review summary), and exact `git -C <repo> push -u origin <branch>` + `gh pr create --draft ...` commands (or compare URL fallback).
+- **Mode B:** Verified **PR Title**, short **PR Body** (what/why + verification + review summary), and exact `git -C <repo> push -u origin <branch>` + `gh pr create --draft --repo ingress-shards/<repo> ...` commands (or compare URL fallback).
 
 Do **not** execute any mutating `git` or `gh` commands until the user explicitly replies **"make it so"**.

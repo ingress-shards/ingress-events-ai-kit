@@ -3,8 +3,8 @@
  * (not a hostile-input sandbox). Consumed by `guard-antigravity.mjs` and `guard-claude.mjs`.
  *
  * Tiers: outside workspace -> `ask`/`pass` | `.secrets` -> `deny` |
- * non-read-only/complex `git`/`gh` & live `sync.mjs` -> `force_ask` |
- * simple read-only `git`/`gh`, stack-matched whole-repo scripts, `sync.mjs --dry-run` -> `allow` | else -> `ask`.
+ * non-read-only/complex `git`, any `gh` & live `sync.mjs` -> `force_ask` |
+ * simple read-only `git`, stack-matched whole-repo scripts, `sync.mjs --dry-run` -> `allow` | else -> `ask`.
  */
 
 import { existsSync } from 'node:fs';
@@ -27,14 +27,10 @@ const READ_ONLY_GIT = new Set([
 const BRANCH_FLAGS = new Set(['--show-current', '-a', '--all', '-r', '--remotes', '-v', '-vv', '-av', '--verbose', '--list']);
 const YARN_SCRIPTS = new Set(['validate', 'validate:check', 'lint', 'test', 'test:unit', 'build', 'generate']);
 const NPM_SCRIPTS = new Set(['validate', 'validate:check', 'lint', 'build', 'prepare:data']);
-const READ_ONLY_GH = {
-  pr: new Set(['view', 'checks']),
-  auth: new Set(['status'])
-};
 
 const ASK_REASON = 'Not in ingress-events-ai-kit allowlist (evaluate-command).';
 const GIT_FORCE_ASK = { action: 'force_ask', reason: 'Non-read-only or complex git commands require explicit user approval ("make it so").' };
-const GH_FORCE_ASK = { action: 'force_ask', reason: 'Non-read-only or complex gh commands require explicit user approval ("make it so").' };
+const GH_FORCE_ASK = { action: 'force_ask', reason: 'All gh commands require explicit user approval ("make it so").' };
 const SYNC_FORCE_ASK = { action: 'force_ask', reason: 'Running `sync.mjs` without `--dry-run` executes mutating git commands and requires explicit approval ("make it so").' };
 
 const normPath = (v) => String(v ?? '').replace(/\\/g, '/').toLowerCase();
@@ -102,17 +98,6 @@ function evaluateGit(args) {
   return sub === 'fetch' ? { action: 'ask', reason: ASK_REASON } : GIT_FORCE_ASK;
 }
 
-function evaluateGh(args) {
-  const group = (args[0] ?? '').toLowerCase();
-  const sub = (args[1] ?? '').toLowerCase();
-  const rest = args.slice(2);
-  if (group === 'auth' && rest.some((a) => a === '-t' || a === '--show-token' || a.startsWith('--show-token='))) {
-    return GH_FORCE_ASK;
-  }
-  const allowedSubs = READ_ONLY_GH[group];
-  return allowedSubs && allowedSubs.has(sub) ? { action: 'allow' } : GH_FORCE_ASK;
-}
-
 function isAllowedPackageScript(bin, args, cwd) {
   const isYarn = bin === 'yarn';
   const [flag, ownRepos, otherRepos] = isYarn ? ['--cwd', YARN_REPOS, NPM_REPOS] : ['--prefix', NPM_REPOS, YARN_REPOS];
@@ -153,7 +138,7 @@ export function evaluateCommand(commandLine, { cwd = '', workspacePaths = [], in
   }
 
   if (bin === 'git') return evaluateGit(args);
-  if (bin === 'gh') return evaluateGh(args);
+  if (bin === 'gh') return GH_FORCE_ASK;
   if ((bin === 'yarn' || bin === 'npm') && isAllowedPackageScript(bin, args, cwd)) return { action: 'allow' };
   if (bin === 'node') {
     if (args.length === 1 && args[0] === '--test') return { action: 'allow' };

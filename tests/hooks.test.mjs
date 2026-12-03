@@ -14,152 +14,96 @@ const FAKE_UMBRELLA_WIN = 'C:\\dev\\ingress-shards';
 const FAKE_UMBRELLA_POSIX = '/workspace/ingress-shards';
 const UNRELATED_CWD = '/workspace/unrelated-app';
 
-test('guard-antigravity.mjs emits valid Antigravity PreToolUse JSON and returns auto_approve for allowlisted commands in Ingress workspaces', () => {
-  const script = resolve(KIT_ROOT, 'scripts/guard-antigravity.mjs');
-
-  const denyOut = JSON.parse(
-    execFileSync('node', [script], {
-      input: JSON.stringify({
-        cwd: FAKE_UMBRELLA_WIN,
-        workspacePaths: [FAKE_UMBRELLA_WIN],
-        toolCall: { args: { CommandLine: 'echo .secrets' } }
-      }),
-      encoding: 'utf8'
-    })
-  );
-  assert.equal(denyOut.decision, 'deny');
-  assert.ok(denyOut.reason);
-
-  const forceAskOut = JSON.parse(
-    execFileSync('node', [script], {
-      input: JSON.stringify({
-        cwd: FAKE_UMBRELLA_WIN,
-        toolCall: { args: { CommandLine: 'git -C ingress-events-core commit -m "fix: bug"' } }
-      }),
-      encoding: 'utf8'
-    })
-  );
-  assert.equal(forceAskOut.decision, 'force_ask');
-  assert.match(forceAskOut.reason, /make it so/i);
-
-  const allowInWorkspaceOut = JSON.parse(
-    execFileSync('node', [script], {
-      input: JSON.stringify({
-        cwd: FAKE_UMBRELLA_WIN,
-        toolCall: { args: { CommandLine: 'yarn --cwd ingress-events-core validate' } }
-      }),
-      encoding: 'utf8'
-    })
-  );
-  assert.deepEqual(allowInWorkspaceOut, { decision: 'auto_approve' });
-
-  const ghAllowOut = JSON.parse(
-    execFileSync('node', [script], {
-      input: JSON.stringify({
-        cwd: FAKE_UMBRELLA_WIN,
-        toolCall: { args: { CommandLine: 'gh pr view 42' } }
-      }),
-      encoding: 'utf8'
-    })
-  );
-  assert.deepEqual(ghAllowOut, { decision: 'auto_approve' });
-
-  const ghForceAskOut = JSON.parse(
-    execFileSync('node', [script], {
-      input: JSON.stringify({
-        cwd: FAKE_UMBRELLA_WIN,
-        toolCall: { args: { CommandLine: 'gh pr create --draft' } }
-      }),
-      encoding: 'utf8'
-    })
-  );
-  assert.equal(ghForceAskOut.decision, 'force_ask');
-  assert.match(ghForceAskOut.reason, /make it so/i);
-
-  const askInWorkspaceOut = JSON.parse(
-    execFileSync('node', [script], {
-      input: JSON.stringify({
-        cwd: FAKE_UMBRELLA_WIN,
-        toolCall: { args: { CommandLine: 'yarn --cwd ingress-events-core clean:all' } }
-      }),
-      encoding: 'utf8'
-    })
-  );
-  assert.equal(askInWorkspaceOut.decision, 'ask');
-  assert.match(askInWorkspaceOut.reason, /allowlist/i);
-
-  const askUnrelatedOut = JSON.parse(
-    execFileSync('node', [script], {
-      input: JSON.stringify({
-        cwd: UNRELATED_CWD,
-        workspacePaths: [UNRELATED_CWD],
-        toolCall: { args: { CommandLine: 'yarn validate' } }
-      }),
-      encoding: 'utf8'
-    })
-  );
-  assert.deepEqual(askUnrelatedOut, { decision: 'ask' });
-
-  const workspacePathsOnlyOut = JSON.parse(
-    execFileSync('node', [script], {
-      input: JSON.stringify({
-        cwd: '',
-        workspacePaths: [FAKE_UMBRELLA_WIN],
-        toolCall: { args: { CommandLine: 'npm --prefix ingress-events-ai-kit test' } }
-      }),
-      encoding: 'utf8'
-    })
-  );
-  assert.deepEqual(workspacePathsOnlyOut, { decision: 'auto_approve' });
-
-  const malformedOut = JSON.parse(
-    execFileSync('node', [script], {
-      input: '{not valid json',
+function runGuard(script, payload, extraArgs = []) {
+  return JSON.parse(
+    execFileSync('node', [script, ...extraArgs], {
+      input: typeof payload === 'string' ? payload : JSON.stringify(payload),
       encoding: 'utf8',
       stdio: ['pipe', 'pipe', 'pipe']
     })
   );
-  assert.deepEqual(malformedOut, { decision: 'ask' });
+}
+
+test('guard-antigravity.mjs emits valid Antigravity PreToolUse JSON and returns auto_approve for allowlisted commands in Ingress workspaces', () => {
+  const script = resolve(KIT_ROOT, 'scripts/guard-antigravity.mjs');
+
+  const denyOut = runGuard(script, {
+    cwd: FAKE_UMBRELLA_WIN,
+    workspacePaths: [FAKE_UMBRELLA_WIN],
+    toolCall: { args: { CommandLine: 'echo .secrets' } }
+  });
+  assert.equal(denyOut.decision, 'deny');
+  assert.ok(denyOut.reason);
+
+  const forceAskOut = runGuard(script, {
+    cwd: FAKE_UMBRELLA_WIN,
+    toolCall: { args: { CommandLine: 'git -C ingress-events-core commit -m "fix: bug"' } }
+  });
+  assert.equal(forceAskOut.decision, 'force_ask');
+  assert.match(forceAskOut.reason, /make it so/i);
+
+  const allowInWorkspaceOut = runGuard(script, {
+    cwd: FAKE_UMBRELLA_WIN,
+    toolCall: { args: { CommandLine: 'yarn --cwd ingress-events-core validate' } }
+  });
+  assert.deepEqual(allowInWorkspaceOut, { decision: 'auto_approve' });
+
+  for (const ghCmd of ['gh pr view 42', 'gh pr create --draft']) {
+    const ghOut = runGuard(script, {
+      cwd: FAKE_UMBRELLA_WIN,
+      toolCall: { args: { CommandLine: ghCmd } }
+    });
+    assert.equal(ghOut.decision, 'force_ask');
+    assert.match(ghOut.reason, /make it so/i);
+  }
+
+  const askInWorkspaceOut = runGuard(script, {
+    cwd: FAKE_UMBRELLA_WIN,
+    toolCall: { args: { CommandLine: 'yarn --cwd ingress-events-core clean:all' } }
+  });
+  assert.equal(askInWorkspaceOut.decision, 'ask');
+  assert.match(askInWorkspaceOut.reason, /allowlist/i);
+
+  const askUnrelatedOut = runGuard(script, {
+    cwd: UNRELATED_CWD,
+    workspacePaths: [UNRELATED_CWD],
+    toolCall: { args: { CommandLine: 'yarn validate' } }
+  });
+  assert.deepEqual(askUnrelatedOut, { decision: 'ask' });
+
+  const workspacePathsOnlyOut = runGuard(script, {
+    cwd: '',
+    workspacePaths: [FAKE_UMBRELLA_WIN],
+    toolCall: { args: { CommandLine: 'npm --prefix ingress-events-ai-kit test' } }
+  });
+  assert.deepEqual(workspacePathsOnlyOut, { decision: 'auto_approve' });
+
+  assert.deepEqual(runGuard(script, '{not valid json'), { decision: 'ask' });
 });
 
 test('guard-claude.mjs emits valid Claude Code PreToolUse JSON', () => {
   const script = resolve(KIT_ROOT, 'scripts/guard-claude.mjs');
 
-  const denyOut = JSON.parse(
-    execFileSync('node', [script], {
-      input: JSON.stringify({
-        cwd: FAKE_UMBRELLA_WIN,
-        tool_input: { command: 'echo .secrets' }
-      }),
-      encoding: 'utf8'
-    })
-  );
+  const denyOut = runGuard(script, {
+    cwd: FAKE_UMBRELLA_WIN,
+    tool_input: { command: 'echo .secrets' }
+  });
   assert.equal(denyOut.hookSpecificOutput.hookEventName, 'PreToolUse');
   assert.equal(denyOut.hookSpecificOutput.permissionDecision, 'deny');
   assert.ok(denyOut.hookSpecificOutput.permissionDecisionReason);
 
-  const askOut = JSON.parse(
-    execFileSync('node', [script], {
-      input: JSON.stringify({
-        cwd: FAKE_UMBRELLA_WIN,
-        tool_input: { command: 'git -C ingress-events-core push' }
-      }),
-      encoding: 'utf8'
-    })
-  );
+  const askOut = runGuard(script, {
+    cwd: FAKE_UMBRELLA_WIN,
+    tool_input: { command: 'git -C ingress-events-core push' }
+  });
   assert.equal(askOut.hookSpecificOutput.hookEventName, 'PreToolUse');
   assert.equal(askOut.hookSpecificOutput.permissionDecision, 'ask');
   assert.match(askOut.hookSpecificOutput.permissionDecisionReason, /make it so/i);
 
-  const allowOut = JSON.parse(
-    execFileSync('node', [script], {
-      input: JSON.stringify({
-        cwd: FAKE_UMBRELLA_WIN,
-        tool_input: { command: 'npm --prefix ingress-shards.github.io run validate' }
-      }),
-      encoding: 'utf8'
-    })
-  );
+  const allowOut = runGuard(script, {
+    cwd: FAKE_UMBRELLA_WIN,
+    tool_input: { command: 'npm --prefix ingress-shards.github.io run validate' }
+  });
   assert.deepEqual(allowOut, {
     hookSpecificOutput: {
       hookEventName: 'PreToolUse',
@@ -167,38 +111,34 @@ test('guard-claude.mjs emits valid Claude Code PreToolUse JSON', () => {
     }
   });
 
-  const passOut = JSON.parse(
-    execFileSync('node', [script], {
-      input: JSON.stringify({
-        cwd: FAKE_UMBRELLA_WIN,
-        tool_input: { command: 'npm --prefix ingress-shards.github.io run analyze' }
-      }),
-      encoding: 'utf8'
-    })
-  );
+  for (const ghCmd of ['gh pr view 42', 'gh pr create --draft']) {
+    const ghOut = runGuard(script, {
+      cwd: FAKE_UMBRELLA_WIN,
+      tool_input: { command: ghCmd }
+    });
+    assert.equal(ghOut.hookSpecificOutput.permissionDecision, 'ask');
+    assert.match(ghOut.hookSpecificOutput.permissionDecisionReason, /make it so/i);
+  }
+
+  const passOut = runGuard(script, {
+    cwd: FAKE_UMBRELLA_WIN,
+    tool_input: { command: 'npm --prefix ingress-shards.github.io run analyze' }
+  });
   assert.deepEqual(passOut, {});
 
-  const malformedOut = JSON.parse(
-    execFileSync('node', [script], {
-      input: '{not valid json',
-      encoding: 'utf8',
-      stdio: ['pipe', 'pipe', 'pipe']
-    })
-  );
-  assert.deepEqual(malformedOut, {});
+  const unrelatedOut = runGuard(script, {
+    cwd: UNRELATED_CWD,
+    workspacePaths: [UNRELATED_CWD],
+    tool_input: { command: 'yarn validate' }
+  });
+  assert.deepEqual(unrelatedOut, {});
+
+  assert.deepEqual(runGuard(script, '{not valid json'), {});
 });
 
 test('guard-antigravity.mjs --file blocks .secrets path args, ignores content keys, and defers safe files with ask', () => {
   const script = resolve(KIT_ROOT, 'scripts/guard-antigravity.mjs');
-
-  const runFileGuard = (payload) =>
-    JSON.parse(
-      execFileSync('node', [script, '--file'], {
-        input: typeof payload === 'string' ? payload : JSON.stringify(payload),
-        encoding: 'utf8',
-        stdio: ['pipe', 'pipe', 'pipe']
-      })
-    );
+  const runFileGuard = (payload) => runGuard(script, payload, ['--file']);
 
   const readSecrets = runFileGuard({
     cwd: FAKE_UMBRELLA_WIN,
@@ -248,15 +188,7 @@ test('guard-antigravity.mjs --file blocks .secrets path args, ignores content ke
 
 test('guard-claude.mjs --file blocks .secrets path args, ignores content keys, and passes safe files with {}', () => {
   const script = resolve(KIT_ROOT, 'scripts/guard-claude.mjs');
-
-  const runFileGuard = (payload) =>
-    JSON.parse(
-      execFileSync('node', [script, '--file'], {
-        input: typeof payload === 'string' ? payload : JSON.stringify(payload),
-        encoding: 'utf8',
-        stdio: ['pipe', 'pipe', 'pipe']
-      })
-    );
+  const runFileGuard = (payload) => runGuard(script, payload, ['--file']);
 
   const readSecrets = runFileGuard({
     cwd: FAKE_UMBRELLA_WIN,
