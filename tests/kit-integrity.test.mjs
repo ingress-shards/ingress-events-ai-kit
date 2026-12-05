@@ -125,7 +125,9 @@ test('rules/AGENTS.md retains core invariants and kit docs avoid legacy/IDE-spec
     'main...HEAD',
     'parity',
     'YAGNI',
-    'Artifacts First'
+    'Artifacts First',
+    'Shared API',
+    'Next Checkpoint'
   ];
   for (const phrase of requiredInvariants) {
     assert.ok(rulesText.includes(phrase), `rules/AGENTS.md missing required invariant: ${phrase}`);

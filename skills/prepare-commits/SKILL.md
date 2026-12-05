@@ -16,14 +16,15 @@ Before drafting commits or a PR summary:
 3. Confirm verification passed after the last edit: fast inner-loop checks (`validate:check` / `npm test`) for **Mode A**, or a fresh full `validate` (`npm test` in `ingress-events-ai-kit`) for **Mode B**.
 
 ## 2. Mode A — Branch Checkpoint Commits
-Use on feature/fix branches after each green slice or logical milestone:
+Use on feature/fix branches after each reviewed green slice or logical milestone:
+- If uncommitted multi-step, refactor, or shared-API edits landed directly on `main` or a long-lived integration branch, propose `git -C <repo> checkout -b <slice-branch>` before committing.
 - Keep messages concise (Git 50/72: imperative subject ideally ≤ 50 chars, hard cap 72; brief optional body using short single-line `-m` paragraphs with no literal newlines in shell commands).
 - Split logically distinct changes into atomic commits and stage **explicit file paths only** (never `git add .` or `git add -A`).
 - Skip `semantic-release` tag checks on feature branches and in `ingress-events-ai-kit`.
 
 ## 3. Mode B — PR & Release Summary (Squash & Merge Default)
 Use once a branch is ready for a PR (after `review-branch` Outer Gate on Lane 2/3 branches):
-- **Default strategy:** All Ingress Shards repos **Squash & Merge** into `main` using the PR title as the squash commit subject (`main` is the only branch that publishes releases/deployments; prerelease/alpha versions are never published; PRs run CI checks and build downloadable `dist` artifacts where applicable).
+- **Default strategy:** All Ingress Shards repos **Squash & Merge** into the target base (`main` or an active long-lived integration branch) using the PR title as the squash commit subject (`main` is the only branch that publishes releases/deployments; prerelease/alpha versions are never published; PRs run CI checks and build downloadable `dist` artifacts where applicable).
 - **Verify Target PR Title against `semantic-release` rules** *(product repos only; skip tag checks in `ingress-events-ai-kit` and never edit `"version": "0.0.0-semantically-released"`)*:
   - `feat:` → **minor** bump (`1.16.0` → `1.17.0`)
   - `fix:`, `refactor:`, `ci:`, `docs(README):` → **patch** bump (per repo `release.config.cjs`)
