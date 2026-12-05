@@ -123,7 +123,9 @@ test('rules/AGENTS.md retains core invariants and kit docs avoid legacy/IDE-spec
     'git grep',
     'eslint.config.js',
     'main...HEAD',
-    'parity'
+    'parity',
+    'YAGNI',
+    'Artifacts First'
   ];
   for (const phrase of requiredInvariants) {
     assert.ok(rulesText.includes(phrase), `rules/AGENTS.md missing required invariant: ${phrase}`);
