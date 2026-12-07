@@ -38,7 +38,7 @@ ingress-events-ai-kit/
 │   └── guard-claude.mjs            # Thin Claude Code stdin/stdout adapter
 ├── skills/
 │   ├── prepare-commits/SKILL.md    # semantic-release & Conventional Commits workflow
-│   ├── review-checkpoint/SKILL.md  # Interactive per-slice Guided Review Walkthrough & deferral audit
+│   ├── review-checkpoint/SKILL.md  # Interactive Checkpoint Review Brief & deferral audit
 │   ├── review-branch/SKILL.md      # Pre-PR Outer Gate & Pre-PR Review Report
 │   ├── post-release-sync/          # Cross-platform status summary & tag/branch sync across all 4 repos
 │   │   ├── SKILL.md
