@@ -31,6 +31,6 @@ Always write the report to a dedicated user-facing artifact (e.g., `pre_pr_revie
 4. **Review Walkthrough (optional):** Include numbered task-checkboxes (`- [ ]`) ordered core → consumer → tests at the bottom **only** for branches that skipped `review-checkpoint`; omit otherwise.
 
 ## 5. Handoff
-Once blockers and user-selected triage items are resolved, any branch-level **Deferred** items are audited against persistent repo roadmap docs (or parked in the active plan artifact and Handoff `Next Step` if none exists), and full `validate` (or `npm test`) re-passes, hand off to `prepare-commits` (Mode B — PR & Release Summary) for the target base:
+Once blockers and user-selected triage items are resolved, any branch-level **Deferred** items are audited against persistent repo roadmap docs (or parked in the active plan artifact and Handoff `Next Step` if none exists), and full `validate` (or `npm test`) re-passes, hand off to `prepare-commits` (PR & Release Summary) for the target base:
 - **Targeting `main` (or merging into an integration branch via PR):** verify the Target PR Title and open a draft PR for Squash & Merge.
 - **Targeting a non-`main` integration branch locally:** prepare the local Squash & Merge into that integration branch.

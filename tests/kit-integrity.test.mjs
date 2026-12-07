@@ -188,7 +188,9 @@ test('rules/AGENTS.md retains core invariants and kit docs avoid legacy/IDE-spec
     'Lane 3',
     'slice branch',
     'Per-Slice Review Brief',
-    'slice_review_brief.md'
+    'slice_review_brief.md',
+    'Mode A',
+    'Mode B'
   ];
   for (const relPath of kitDocPaths) {
     const lowerText = readFileSync(resolve(KIT_ROOT, relPath), 'utf8').toLowerCase();
