@@ -38,7 +38,7 @@ test('all skills on disk have valid frontmatter, tool-agnostic copy, resolving s
     .filter((entry) => entry.isDirectory())
     .map((entry) => entry.name);
 
-  assert.ok(skillNames.length >= 6, `Expected at least 6 skills, found ${skillNames.length}`);
+  assert.ok(skillNames.length >= 7, `Expected at least 7 skills, found ${skillNames.length}`);
 
   const rulesText = readFileSync(resolve(KIT_ROOT, 'rules/AGENTS.md'), 'utf8');
   const readmeText = readFileSync(resolve(KIT_ROOT, 'README.md'), 'utf8');
@@ -123,10 +123,27 @@ test('rules/AGENTS.md retains core invariants and kit docs avoid legacy/IDE-spec
     'git grep',
     'eslint.config.js',
     'main...HEAD',
-    'parity'
+    'parity',
+    'YAGNI',
+    'Artifacts First',
+    'Shared API',
+    'Next Checkpoint',
+    'review-checkpoint',
+    'Decisions Log',
+    'Fix Now'
   ];
   for (const phrase of requiredInvariants) {
     assert.ok(rulesText.includes(phrase), `rules/AGENTS.md missing required invariant: ${phrase}`);
+  }
+
+  const checkpointSkillText = readFileSync(resolve(KIT_ROOT, 'skills/review-checkpoint/SKILL.md'), 'utf8');
+  for (const phrase of ['Verdict & Status', 'Key Contract Changes', 'Review Walkthrough', 'Decisions Log', 'git status -s', 'Deferred']) {
+    assert.ok(checkpointSkillText.includes(phrase), `skills/review-checkpoint/SKILL.md missing required phrase: ${phrase}`);
+  }
+
+  const branchSkillText = readFileSync(resolve(KIT_ROOT, 'skills/review-branch/SKILL.md'), 'utf8');
+  for (const phrase of ['Verdict & Status', 'Review Triage', 'Blockers', 'Warnings', 'Suggestions', '<base>...HEAD']) {
+    assert.ok(branchSkillText.includes(phrase), `skills/review-branch/SKILL.md missing required phrase: ${phrase}`);
   }
 
   assertToolAgnostic(rulesText, 'rules/AGENTS.md');
