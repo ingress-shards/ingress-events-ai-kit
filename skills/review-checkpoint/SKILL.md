@@ -49,7 +49,7 @@ Use one item or decision per bullet (never pack multiple decisions onto one line
 
 ## 3. Stage-as-You-Review & 1-to-1 `git status -s` Sync
 Keep the Review Brief artifact live and strictly 1-to-1 with `git status -s` throughout the interactive review:
-1. As the developer reviews and stages files, run `git -C <repo> status -s` and sync top-level checkboxes: staged with no unstaged working-tree edits = `[x]`; unstaged, modified, or untracked = `[ ]`.
+1. As the developer reviews and stages files, run `git -C <repo> status -s` and sync file checkboxes (top-level items and any `Touched during #N cleanups` entries): staged with no unstaged working-tree edits = `[x]`; unstaged, modified, or untracked = `[ ]`.
 2. Keep unresolved nested finding checkboxes `[ ]` visible under a staged parent until explicitly decided or fixed.
 3. Whenever a mid-review fix touches a **new** file, immediately add it under the active walkthrough item (e.g., `- [ ] **Touched during #N cleanups:** ...`) **without renumbering later items** so conversation references remain stable.
 4. Whenever a mid-review fix re-edits an **already-staged** file, immediately untick that item back to `[ ]` (and re-run validation) until re-reviewed and re-staged.

@@ -141,6 +141,11 @@ test('rules/AGENTS.md retains core invariants and kit docs avoid legacy/IDE-spec
     assert.ok(checkpointSkillText.includes(phrase), `skills/review-checkpoint/SKILL.md missing required phrase: ${phrase}`);
   }
 
+  const branchSkillText = readFileSync(resolve(KIT_ROOT, 'skills/review-branch/SKILL.md'), 'utf8');
+  for (const phrase of ['Verdict & Status', 'Review Triage', 'Blockers', 'Warnings', 'Suggestions', '<base>...HEAD']) {
+    assert.ok(branchSkillText.includes(phrase), `skills/review-branch/SKILL.md missing required phrase: ${phrase}`);
+  }
+
   assertToolAgnostic(rulesText, 'rules/AGENTS.md');
 
   for (const forbidden of [

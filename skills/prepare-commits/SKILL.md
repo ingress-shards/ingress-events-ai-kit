@@ -20,7 +20,7 @@ Before drafting commits or a PR summary:
 Use on **short-lived slice branches** for reviewed green **checkpoints** (never blind/unreviewed commits):
 - If uncommitted multi-step, refactor, or shared-API edits landed directly on a **long-lived branch** (`main` or an active integration branch), propose `git -C <repo> checkout -b <slice-branch>` before committing.
 - Keep messages concise (Git 50/72: imperative subject ideally ≤ 50 chars, hard cap 72; brief optional body using short single-line `-m` paragraphs with no literal newlines in shell commands).
-- Split logically distinct changes into atomic commits and stage **explicit file paths only** (never `git add .` or `git add -A`; skip `git add` for files already staged during `review-checkpoint`).
+- Split logically distinct changes into atomic commits and stage **explicit file paths only** (never `git add .` or `git add -A`; skip `git add` for files already staged during `review-checkpoint`, and unstage later commit groups with `git -C <repo> restore --staged <files>` first if splitting already-staged files across multiple commits).
 - Skip `semantic-release` tag checks on feature branches and in `ingress-events-ai-kit`.
 
 ## 3. Mode B — PR & Release Summary (Squash & Merge Default)

@@ -41,6 +41,8 @@ ingress-events-ai-kit/
 │   ├── review-checkpoint/SKILL.md  # Interactive per-slice Guided Review Walkthrough & deferral audit
 │   ├── review-branch/SKILL.md      # Pre-PR Outer Gate & Pre-PR Review Report
 │   ├── post-release-sync/          # Cross-platform status summary & tag/branch sync across all 4 repos
+│   │   ├── SKILL.md
+│   │   └── scripts/sync.mjs
 │   ├── cross-repo-release/SKILL.md # Local sync-to-siblings.js & SemVer release flow
 │   ├── season-setup/SKILL.md       # Start-of-season code impact check & manifest/blueprint build
 │   └── weekend-data-update/SKILL.md# Post-weekend raw data ingestion & validation
