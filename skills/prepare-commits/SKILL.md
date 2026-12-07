@@ -24,7 +24,7 @@ Use on **short-lived slice branches** for reviewed green **checkpoints** (never 
 - Skip `semantic-release` tag checks on feature branches and in `ingress-events-ai-kit`.
 
 ## 3. Mode B — PR & Release Summary (Squash & Merge Default)
-Use once a branch is ready for a PR (after `review-branch` Outer Gate on Lane 2/3 branches):
+Use once a branch is ready for a PR (after `review-branch` Outer Gate on Standard / Multi-Slice branches):
 - **Default strategy:** All Ingress Shards repos **Squash & Merge** into the target **long-lived branch**—via PR using the PR title as the squash commit subject when targeting `main` (the only branch that publishes releases/deployments), or locally/via PR when squashing a slice branch into a non-`main` integration branch (prerelease/alpha versions are never published; PRs run CI checks and build downloadable `dist` artifacts where applicable).
 - **Verify Target PR Title against `semantic-release` rules** *(product repos only; skip tag checks in `ingress-events-ai-kit` and never edit `"version": "0.0.0-semantically-released"`)*:
   - `feat:` → **minor** bump (`1.16.0` → `1.17.0`)

@@ -108,9 +108,9 @@ test('rules/AGENTS.md retains core invariants and kit docs avoid legacy/IDE-spec
     'git worktree',
     'branch --show-current',
     'ingress-events-ai-kit',
-    'Lane 1',
-    'Lane 2',
-    'Lane 3',
+    'Fast Track',
+    'Standard Slice',
+    'Multi-Slice',
     'Outer Gate',
     'Review Brief',
     'Squash & Merge',
@@ -151,7 +151,10 @@ test('rules/AGENTS.md retains core invariants and kit docs avoid legacy/IDE-spec
   for (const forbidden of [
     'impact-researcher',
     'antigravity-permissions.json',
-    'git diff <file>'
+    'git diff <file>',
+    'Lane 1',
+    'Lane 2',
+    'Lane 3'
   ]) {
     assert.equal(
       rulesText.includes(forbidden),
