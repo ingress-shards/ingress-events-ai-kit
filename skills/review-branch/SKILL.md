@@ -20,7 +20,7 @@ Prepare a branch for PR/merge into its target long-lived branch (PR required whe
 3. If an open PR already exists, optionally enrich context with `gh pr view <branch|number> --repo ingress-shards/<repo>` and `gh pr checks <branch|number> --repo ingress-shards/<repo>`.
 
 ## 3. Coordinate Independent Reviewers (No Self-Certification)
-- Spawn `code-reviewer` for non-trivial logic/architecture changes or >4-file diffs, passing explicit changed file paths and symbols (present-state only, no shell).
+- Spawn `code-reviewer` for non-trivial logic/architecture changes or >4-file diffs, passing explicit changed file paths and symbols *(present-state only, no shell; skip if already run cleanly at the final checkpoint with no subsequent edits)*.
 - Spawn `parity-reviewer` for refactors, legacy migrations, or rule/architecture rewrites, passing the `<base>...HEAD` diff scope *(skip if already run cleanly at the final checkpoint with no subsequent edits)*. If `parity-reviewer` lacks shell access, run whole-repo `git -C <repo> diff <base>...HEAD` in the parent and pass the saved diff snapshot path.
 
 ## 4. Pre-PR Review Report Output
