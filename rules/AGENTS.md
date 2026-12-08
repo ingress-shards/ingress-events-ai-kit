@@ -62,6 +62,7 @@ Fix blockers and user-selected triage items, re-run `validate` (or `npm test` in
 ## Code Quality & Guardrails
 - **Error handling:** Wrap async calls in `try/catch` blocks with clear console logging.
 - **ESLint:** Follow each project's `eslint.config.js` (including `camelCase` variables/functions and the `Date` prohibition).
+- **Spelling:** Use British English spelling conventions in identifiers, comments, and docs (e.g., `normalise` not `normalize`, `colour` not `color`), except where external APIs or CSS/DOM standards require US spelling.
 - **Dependencies:** Never add dependencies without asking first. Never use Yarn `portal:` or local link protocols unless explicitly requested by the user.
 - **Maintainability:** Keep components under 150 lines, suggest helper functions or custom hooks when logic repeats, verify file paths before editing, and preserve existing comments unless objectively outdated.
 - **Docs:** Proactively update `docs/` whenever business logic or domain models are decided.
