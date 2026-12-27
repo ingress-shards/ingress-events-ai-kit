@@ -15,7 +15,7 @@ Adversarially stress-test a proposed implementation plan before any files are ed
 ## Output Format
 Return a concise critique covering:
 1. **Spec ambiguity & missing scenarios:** unclear requirements, missing observable inputs/outputs, or untested edge cases to clarify before coding.
-2. **Vertical slicing:** oversized slices (> ~300 LOC or coupled concerns) that should split into smaller, independently verifiable checkpoint slices.
+2. **Vertical slicing:** oversized slices (> ~300 LOC or coupled concerns) that should split into smaller, independently verifiable slices or checkpoints.
 3. **Design flaws, boundary leaks & broken assumptions:** concrete contradictions against actual repo files or sibling consumers, silent/leaky extensions to shared `ingress-events-core` config/domain types, or pre-existing cross-repo tech debt mixed into the active slice.
 4. **YAGNI, over-engineering & coupling:** speculative abstractions, premature generalization, unused config flags/hooks, "just in case" scaffolding not justified by current acceptance scenarios, or avoidable complexity.
 5. **Simpler, lower-risk alternatives** worth weighing before `"make it so"`.

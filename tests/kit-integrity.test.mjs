@@ -108,11 +108,13 @@ test('rules/AGENTS.md retains core invariants and kit docs avoid legacy/IDE-spec
     'git worktree',
     'branch --show-current',
     'ingress-events-ai-kit',
-    'Lane 1',
-    'Lane 2',
-    'Lane 3',
+    'Fast Track',
+    'Standard Slice',
+    'Multi-Slice',
     'Outer Gate',
     'Review Brief',
+    'Checkpoint Review Brief',
+    'Short-lived branch',
     'Squash & Merge',
     'Target PR Title',
     'PostToolUse',
@@ -137,7 +139,16 @@ test('rules/AGENTS.md retains core invariants and kit docs avoid legacy/IDE-spec
   }
 
   const checkpointSkillText = readFileSync(resolve(KIT_ROOT, 'skills/review-checkpoint/SKILL.md'), 'utf8');
-  for (const phrase of ['Verdict & Status', 'Key Contract Changes', 'Review Walkthrough', 'Decisions Log', 'git status -s', 'Deferred']) {
+  for (const phrase of [
+    'Verdict & Status',
+    'Key Contract Changes',
+    'Review Walkthrough',
+    'Decisions Log',
+    'git status -s',
+    'Deferred',
+    'Checkpoint Review Brief',
+    'checkpoint_review_brief.md'
+  ]) {
     assert.ok(checkpointSkillText.includes(phrase), `skills/review-checkpoint/SKILL.md missing required phrase: ${phrase}`);
   }
 
@@ -158,6 +169,38 @@ test('rules/AGENTS.md retains core invariants and kit docs avoid legacy/IDE-spec
       false,
       `rules/AGENTS.md must not include removed/IDE-specific phrase: ${forbidden}`
     );
+  }
+
+  const kitDocPaths = [
+    'AGENTS.md',
+    'README.md',
+    'rules/AGENTS.md',
+    ...readdirSync(resolve(KIT_ROOT, 'skills'), { withFileTypes: true })
+      .filter((entry) => entry.isDirectory())
+      .map((entry) => `skills/${entry.name}/SKILL.md`),
+    ...readdirSync(resolve(KIT_ROOT, 'agents'), { withFileTypes: true })
+      .filter((entry) => entry.isFile() && entry.name.endsWith('.md'))
+      .map((entry) => `agents/${entry.name}`)
+  ];
+  const retiredTerms = [
+    'Lane 1',
+    'Lane 2',
+    'Lane 3',
+    'slice branch',
+    'Per-Slice Review Brief',
+    'slice_review_brief.md',
+    'Mode A',
+    'Mode B'
+  ];
+  for (const relPath of kitDocPaths) {
+    const lowerText = readFileSync(resolve(KIT_ROOT, relPath), 'utf8').toLowerCase();
+    for (const term of retiredTerms) {
+      assert.equal(
+        lowerText.includes(term.toLowerCase()),
+        false,
+        `${relPath} must not include retired phrase: ${term}`
+      );
+    }
   }
 
   for (const relPath of [
