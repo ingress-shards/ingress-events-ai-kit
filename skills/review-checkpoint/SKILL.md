@@ -34,7 +34,7 @@ Use one item or decision per bullet (never pack multiple decisions onto one line
 
 ### `## Review Walkthrough`
 - Numbered task-checkboxes (`- [ ] **1.** ...` / `- [x] **1.** ...`) ordered **core → consumer → tests** (grouped under `### <repo>` subheadings when cross-repo), with clickable file links, git status (`A`/`M`/`D`), and a crisp 1-clause summary.
-- Fold checkpoint-level independent review findings (`code-reviewer` / `parity-reviewer`, including any parity regressions) and hotspots directly as nested task-checkboxes under the relevant file(s), tagged:
+- Fold checkpoint-level independent review findings (`code-reviewer` / `parity-reviewer`, including any parity regressions) and hotspots directly as nested task-checkboxes under the relevant file(s), keeping the visible line plain-English (1-sentence impact + fix) and tucking deep technical detail into a single-line `  <details><summary>More detail</summary><ul><li>...</li></ul></details>` block **below** any nested `- [ ]` / `- [x]` checkboxes, tagged:
   - `🔴 **Fix Now**` — must resolve before the current checkpoint; include a 1-clause `*(e.g., ...)*` concrete real-data scenario showing the failure mode.
   - `🟡 **Your Call**` — design trade-off, scope choice, or heuristic needing developer input.
   - `⚪ **Deferred**` — explicitly parked for a future slice/phase (link to the roadmap doc once logged).

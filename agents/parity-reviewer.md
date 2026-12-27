@@ -15,4 +15,4 @@ Verify behavioral and rule fidelity between prior source state and updated targe
 
 ## Output Format
 1. **Source-to-Target Parity Matrix:** Clause-by-clause or behavior-by-behavior table (`Source Clause / Behavior` | `Target Location` | `Status: Preserved / Changed / Dropped`).
-2. **Gaps & Regressions:** Any undocumented breaking changes, missing edge-case guards, or silently dropped requirements.
+2. **Gaps & Regressions:** Any undocumented breaking changes, missing edge-case guards, or silently dropped requirements—lead each gap with a plain-English 1-line impact (*"If we leave this as-is, ___"*) and tuck deep technical detail into a `Detail:` block.
