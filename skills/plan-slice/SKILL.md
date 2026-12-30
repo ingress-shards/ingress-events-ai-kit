@@ -19,7 +19,6 @@ Read [references/plan-template.md](./references/plan-template.md) and match its 
 4. For **Multi-Slice** plans, run `plan-challenger` before asking for **"make it so"**.
 
 ## 2. Plan Guardrails
-Read [references/plan-template.md](./references/plan-template.md) and match its exact 5-section layout and Markdown formatting:
 - **`## Use Cases`** must stay strictly jargon-free plain English (`- **As a <role>**, I want <outcome>, so <benefit>.`)—zero file paths, CLI commands, HTML tags, or code identifiers.
 - **`## Execution Plan`** opens with a brief slicing rationale (prefer 1 cohesive slice over horizontal repo-by-repo splits when a small cross-repo change fits).
 - Keep every `<details>` attached to its own bullet or `###` step (never detach technical details into a bottom summary or turn decisions into prose tables), with blank lines before and after top-level `<details>` blocks and around Markdown lists inside `<details>`.

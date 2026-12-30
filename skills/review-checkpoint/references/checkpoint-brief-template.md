@@ -2,7 +2,7 @@
 
 ## Verdict & Status
 
-- **Plan:** [<plan_name>.md](file:///path/to/plan.md)
+- **Plan:** [<plan_name>.md](file:///path/to/plan.md) *(omit if Fast Track / no plan artifact)*
 - **Points to review:**
   - `<N>` Fix Now *(omit line if 0)*
   - `<N>` Needs Your Input *(omit line if 0)*

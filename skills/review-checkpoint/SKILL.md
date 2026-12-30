@@ -19,7 +19,7 @@ Run an interactive pre-commit review for uncommitted or staged changes on a **sh
    - Spawn `parity-reviewer` for refactors, legacy migrations, or rule/architecture rewrites. If `parity-reviewer` lacks shell access, run whole-repo `git -C <repo> diff` in the parent and pass the saved diff snapshot path.
 
 ## 2. Checkpoint Review Brief Artifact Format (One Artifact per Checkpoint)
-Always write the **Checkpoint Review Brief** to a single dedicated user-facing artifact (`checkpoint_review_brief.md` or `checkpoint_<n>_review_brief.md`, matching its chat link label) whenever the environment supports artifacts—never emit a second review report artifact for the same checkpoint, and post only a clickable link plus a 1–2 line summary and review prompt in chat.
+Always write the **Checkpoint Review Brief** to a single dedicated user-facing artifact (`checkpoint_review_brief.md` or `checkpoint_<n>_review_brief.md`, matching its chat link label) whenever the environment supports artifacts *(except trivial 1-file Fast Track briefs, which stay inline per `rules/AGENTS.md`)*—never emit a second review report artifact for the same checkpoint, and post only a clickable link plus a 1–2 line summary and review prompt in chat.
 
 Read [references/checkpoint-brief-template.md](./references/checkpoint-brief-template.md) and follow these guardrails:
 - Omit empty sections and zero-count buckets (omit `What Changed` only if purely mechanical/docs; omit unnecessary `code-reviewer` boilerplate; do not duplicate the plan's repo/branch table).

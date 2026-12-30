@@ -29,7 +29,7 @@
 - [ ] **S1 `[Repo]` — <Plain-English title>** — <1-sentence optional polish.>
   <details><summary><em>Details</em></summary><ul><li>Technical context.</li></ul></details>
 
-## Parity Gaps
+## Parity Gaps *(omit if parity-reviewer did not run or found no gaps)*
 
 | Source Clause / Behaviour | Target Location | Gap & Impact | Status |
 | :--- | :--- | :--- | :--- |

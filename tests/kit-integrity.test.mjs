@@ -69,7 +69,7 @@ test('all skills on disk have valid frontmatter, tool-agnostic copy, resolving s
         const refText = readFileSync(join(refsDir, refFile), 'utf8');
         assertToolAgnostic(refText, `skills/${skillName}/references/${refFile}`);
         assert.equal(
-          /^---\r?\n\r?\n## /m.test(refText),
+          /^---(?:\r?\n)+## /m.test(refText),
           false,
           `skills/${skillName}/references/${refFile} must not place --- directly above ##`
         );
