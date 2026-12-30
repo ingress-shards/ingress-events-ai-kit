@@ -38,7 +38,7 @@ test('all skills on disk have valid frontmatter, tool-agnostic copy, resolving s
     .filter((entry) => entry.isDirectory())
     .map((entry) => entry.name);
 
-  assert.ok(skillNames.length >= 7, `Expected at least 7 skills, found ${skillNames.length}`);
+  assert.ok(skillNames.length >= 8, `Expected at least 8 skills, found ${skillNames.length}`);
 
   const rulesText = readFileSync(resolve(KIT_ROOT, 'rules/AGENTS.md'), 'utf8');
   const readmeText = readFileSync(resolve(KIT_ROOT, 'README.md'), 'utf8');
@@ -56,6 +56,24 @@ test('all skills on disk have valid frontmatter, tool-agnostic copy, resolving s
     for (const match of content.matchAll(/\]\(\.\/(scripts\/[^)]+)\)/g)) {
       const scriptPath = resolve(skillDir, match[1]);
       assert.equal(existsSync(scriptPath), true, `Missing referenced script in ${skillName}: ${match[1]}`);
+    }
+
+    for (const match of content.matchAll(/\]\(\.\/(references\/[^)]+)\)/g)) {
+      const refPath = resolve(skillDir, match[1]);
+      assert.equal(existsSync(refPath), true, `Missing referenced template in ${skillName}: ${match[1]}`);
+    }
+
+    const refsDir = join(skillDir, 'references');
+    if (existsSync(refsDir)) {
+      for (const refFile of readdirSync(refsDir).filter((f) => f.endsWith('.md'))) {
+        const refText = readFileSync(join(refsDir, refFile), 'utf8');
+        assertToolAgnostic(refText, `skills/${skillName}/references/${refFile}`);
+        assert.equal(
+          /^---\r?\n\r?\n## /m.test(refText),
+          false,
+          `skills/${skillName}/references/${refFile} must not place --- directly above ##`
+        );
+      }
     }
 
     assert.ok(rulesText.includes(skillName), `rules/AGENTS.md must reference skill: ${skillName}`);
@@ -138,23 +156,60 @@ test('rules/AGENTS.md retains core invariants and kit docs avoid legacy/IDE-spec
     assert.ok(rulesText.includes(phrase), `rules/AGENTS.md missing required invariant: ${phrase}`);
   }
 
+  const planSliceSkillText = readFileSync(resolve(KIT_ROOT, 'skills/plan-slice/SKILL.md'), 'utf8');
+  for (const phrase of ['Use Cases', './references/plan-template.md']) {
+    assert.ok(planSliceSkillText.includes(phrase), `skills/plan-slice/SKILL.md missing required phrase: ${phrase}`);
+  }
+
   const checkpointSkillText = readFileSync(resolve(KIT_ROOT, 'skills/review-checkpoint/SKILL.md'), 'utf8');
   for (const phrase of [
-    'Verdict & Status',
-    'Key Contract Changes',
-    'Review Walkthrough',
-    'Decisions Log',
+    'Checkpoint Review Brief',
+    'checkpoint_review_brief.md',
     'git status -s',
     'Deferred',
-    'Checkpoint Review Brief',
-    'checkpoint_review_brief.md'
+    './references/checkpoint-brief-template.md'
   ]) {
     assert.ok(checkpointSkillText.includes(phrase), `skills/review-checkpoint/SKILL.md missing required phrase: ${phrase}`);
   }
 
   const branchSkillText = readFileSync(resolve(KIT_ROOT, 'skills/review-branch/SKILL.md'), 'utf8');
-  for (const phrase of ['Verdict & Status', 'Review Triage', 'Blockers', 'Warnings', 'Suggestions', '<base>...HEAD']) {
+  for (const phrase of ['<base>...HEAD', './references/pre-pr-report-template.md']) {
     assert.ok(branchSkillText.includes(phrase), `skills/review-branch/SKILL.md missing required phrase: ${phrase}`);
+  }
+
+  const syncSkillText = readFileSync(resolve(KIT_ROOT, 'skills/post-release-sync/SKILL.md'), 'utf8');
+  assert.ok(syncSkillText.includes('./references/sync-plan-template.md'), 'skills/post-release-sync/SKILL.md missing required template link');
+
+  const templateHeadings = [
+    {
+      relPath: 'skills/plan-slice/references/plan-template.md',
+      required: ['## Use Cases', '## Key Decisions', '## Execution Plan', '## Explicitly Deferred (YAGNI)', '## Repo State, Branches & Target PR Title'],
+      forbidden: ['Planned Atomic Commits']
+    },
+    {
+      relPath: 'skills/review-checkpoint/references/checkpoint-brief-template.md',
+      required: ['## Verdict & Status', '## What Changed (Before → After)', '## Fix Now', '## Needs Your Input', '## Review Walkthrough', '## Decisions Log', '## Planned Atomic Commits'],
+      forbidden: []
+    },
+    {
+      relPath: 'skills/review-branch/references/pre-pr-report-template.md',
+      required: ['## Verdict & Status', '**Plan:**', '**Checkpoint Brief(s):**', '## Review Triage', '## Parity Gaps', '## Review Walkthrough', '## Merge & Release Readiness'],
+      forbidden: []
+    },
+    {
+      relPath: 'skills/post-release-sync/references/sync-plan-template.md',
+      required: ['## Needs Attention', '## Skipped', '## Up to Date', '## Suggested Sync Plan'],
+      forbidden: []
+    }
+  ];
+  for (const { relPath, required, forbidden } of templateHeadings) {
+    const templateText = readFileSync(resolve(KIT_ROOT, relPath), 'utf8');
+    for (const heading of required) {
+      assert.ok(templateText.includes(heading), `${relPath} missing required heading: ${heading}`);
+    }
+    for (const phrase of forbidden) {
+      assert.equal(templateText.includes(phrase), false, `${relPath} must not include: ${phrase}`);
+    }
   }
 
   assertToolAgnostic(rulesText, 'rules/AGENTS.md');
@@ -171,6 +226,17 @@ test('rules/AGENTS.md retains core invariants and kit docs avoid legacy/IDE-spec
     );
   }
 
+  const skillReferencePaths = readdirSync(resolve(KIT_ROOT, 'skills'), { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .flatMap((entry) => {
+      const refsDir = resolve(KIT_ROOT, 'skills', entry.name, 'references');
+      if (!existsSync(refsDir)) {
+        return [];
+      }
+      return readdirSync(refsDir)
+        .filter((fileName) => fileName.endsWith('.md'))
+        .map((fileName) => `skills/${entry.name}/references/${fileName}`);
+    });
   const kitDocPaths = [
     'AGENTS.md',
     'README.md',
@@ -178,6 +244,7 @@ test('rules/AGENTS.md retains core invariants and kit docs avoid legacy/IDE-spec
     ...readdirSync(resolve(KIT_ROOT, 'skills'), { withFileTypes: true })
       .filter((entry) => entry.isDirectory())
       .map((entry) => `skills/${entry.name}/SKILL.md`),
+    ...skillReferencePaths,
     ...readdirSync(resolve(KIT_ROOT, 'agents'), { withFileTypes: true })
       .filter((entry) => entry.isFile() && entry.name.endsWith('.md'))
       .map((entry) => `agents/${entry.name}`)
