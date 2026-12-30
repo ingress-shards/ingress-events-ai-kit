@@ -38,7 +38,7 @@ test('all skills on disk have valid frontmatter, tool-agnostic copy, resolving s
     .filter((entry) => entry.isDirectory())
     .map((entry) => entry.name);
 
-  assert.ok(skillNames.length >= 8, `Expected at least 8 skills, found ${skillNames.length}`);
+  assert.ok(skillNames.length >= 9, `Expected at least 9 skills, found ${skillNames.length}`);
 
   const rulesText = readFileSync(resolve(KIT_ROOT, 'rules/AGENTS.md'), 'utf8');
   const readmeText = readFileSync(resolve(KIT_ROOT, 'README.md'), 'utf8');
@@ -199,6 +199,11 @@ test('rules/AGENTS.md retains core invariants and kit docs avoid legacy/IDE-spec
     {
       relPath: 'skills/post-release-sync/references/sync-plan-template.md',
       required: ['## Needs Attention', '## Skipped', '## Up to Date', '## Suggested Sync Plan'],
+      forbidden: []
+    },
+    {
+      relPath: 'skills/handoff/references/handoff-template.md',
+      required: ['### Handoff', '**Context**', '**Done**', '**Next Step**'],
       forbidden: []
     }
   ];
