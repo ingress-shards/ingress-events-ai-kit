@@ -9,7 +9,7 @@ Shared AI coding rules, on-demand workflow skills, and deterministic command gua
 The three Ingress Shards repositories sit alongside each other as independent Git repositories rather than a single monolith. Without a shared kit, coding standards and release workflows had to be duplicated across each repository and kept in sync manually.
 
 **Ingress Events AI Kit** solves that by keeping one version-controlled source of truth that:
-1. **Reduces context overhead** — Always-on standards stay concise in `rules/AGENTS.md` (with built-in SOLID/IoC guidance, pragmatic Red-Green testing, and 3 scoped read-only `agents/` review/critique roles: `plan-challenger`, `code-reviewer`, and `parity-reviewer`, relying on the active environment's built-in research subagent for exploration), while multi-step runbooks live in 7 on-demand `skills/`.
+1. **Reduces context overhead** — Always-on standards stay concise in `rules/AGENTS.md` (with built-in SOLID/IoC guidance, pragmatic Red-Green testing, and 3 scoped read-only `agents/` review/critique roles: `plan-challenger`, `code-reviewer`, and `parity-reviewer`, relying on the active environment's built-in research subagent for exploration), while multi-step runbooks live in 8 on-demand `skills/`.
 2. **Enforces guardrails cleanly (minimal read-only floor hook)** — A minimal `PreToolUse` hook (`scripts/evaluate-command.mjs`) handles the 3 things rules alone can't: blocking `.secrets` in both shell commands and file-tool `--file` calls (`deny`), requiring `"make it so"` on non-read-only or complex `git`, any `gh`, and `sync.mjs` without `--dry-run` (`force_ask`), and auto-approving simple unchained read-only `git` commands and stack-matched whole-repo scripts (`auto_approve` via `scripts/guard-antigravity.mjs` in Antigravity, `allow` via `scripts/guard-claude.mjs` in Claude Code)—requiring zero manual UI setup. A `PostToolUse` hook automatically cleans up stray build artifacts (`tsconfig.tsbuildinfo`, `yarn-error.log`).
 3. **Stays tool-agnostic** — Uses a flat, dual-compatible layout that works out of the box in both **Antigravity** and **Claude Code** while sharing the same rules, skills, and pure Node.js guardrail engine.
 
@@ -25,7 +25,7 @@ ingress-events-ai-kit/
 ├── .claude-plugin/plugin.json      # Claude Code plugin manifest
 ├── hooks/hooks.json                # Claude Code PreToolUse & PostToolUse hooks
 ├── rules/
-│   └── AGENTS.md                   # Always-on organization rules, SOLID/IoC & review policy
+│   └── AGENTS.md                   # Always-on organisation rules, SOLID/IoC & review policy
 ├── agents/
 │   ├── plan-challenger.md          # Read-only adversarial plan critic pre-"make it so"
 │   ├── code-reviewer.md            # Present-state-only independent code reviewer
@@ -37,11 +37,19 @@ ingress-events-ai-kit/
 │   ├── guard-antigravity.mjs       # Thin Antigravity stdin/stdout adapter
 │   └── guard-claude.mjs            # Thin Claude Code stdin/stdout adapter
 ├── skills/
+│   ├── plan-slice/                 # Reader-first 5-section plan artifact layout
+│   │   ├── SKILL.md
+│   │   └── references/plan-template.md
 │   ├── prepare-commits/SKILL.md    # semantic-release & Conventional Commits workflow
-│   ├── review-checkpoint/SKILL.md  # Interactive Checkpoint Review Brief & deferral audit
-│   ├── review-branch/SKILL.md      # Pre-PR Outer Gate & Pre-PR Review Report
+│   ├── review-checkpoint/          # Interactive Checkpoint Review Brief & deferral audit
+│   │   ├── SKILL.md
+│   │   └── references/checkpoint-brief-template.md
+│   ├── review-branch/              # Pre-PR Outer Gate & Pre-PR Review Report
+│   │   ├── SKILL.md
+│   │   └── references/pre-pr-report-template.md
 │   ├── post-release-sync/          # Cross-platform status summary & tag/branch sync across all 4 repos
 │   │   ├── SKILL.md
+│   │   ├── references/sync-plan-template.md
 │   │   └── scripts/sync.mjs
 │   ├── cross-repo-release/SKILL.md # Local sync-to-siblings.js & SemVer release flow
 │   ├── season-setup/SKILL.md       # Start-of-season code impact check & manifest/blueprint build
@@ -108,7 +116,7 @@ Claude Code natively discovers `.claude-plugin/plugin.json`, `hooks/hooks.json`,
    ```
    *(Or copy the `PreToolUse` / `PostToolUse` blocks from `hooks/hooks.json` into `~/.claude/settings.json` with absolute paths to `scripts/guard-claude.mjs` and `scripts/clean-artifacts.mjs` if you prefer not to pass `--plugin-dir`.)*
 
-2. **Load the shared organization rules & repo conventions:**
+2. **Load the shared organisation rules & repo conventions:**
    Add a one-line import to `~/.claude/CLAUDE.md`:
    ```markdown
    @<path-to-ingress-events-ai-kit>/rules/AGENTS.md
@@ -134,7 +142,7 @@ Both **Antigravity** and **Claude Code** auto-approve safe read-only commands an
 
 ---
 
-## Guardrail Hook Behavior
+## Guardrail Hook Behaviour
 
 The `PreToolUse` hook (`scripts/evaluate-command.mjs`) is a **workspace-scoped cooperative mistake-catcher and read-only floor**: outside Ingress Shards workspaces it passes commands through untouched (`ask`). Inside Ingress Shards workspaces it enforces `.secrets` protection, requires approval on mutating/complex `git`, any `gh`, or live `sync.mjs`, auto-approves simple unchained read-only `git` and stack-matched whole-repo checks, and defers everything else (`ask`):
 
