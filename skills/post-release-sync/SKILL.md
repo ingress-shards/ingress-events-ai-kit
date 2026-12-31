@@ -2,7 +2,7 @@
 name: post-release-sync
 description: >-
   Use when the user asks to sync local repositories with origin after a release,
-  summarize repo/tag/branch status across Ingress Shards repos, or prune merged
+  summarise repo/tag/branch status across Ingress Shards repos, or prune merged
   local branches.
 ---
 
@@ -37,26 +37,7 @@ The `--dry-run` summary reports per repository:
 ### Presentation Format (`post_release_sync_plan.md`)
 Write the dry-run summary and **Suggested Sync Plan** to a dedicated user-facing artifact (`post_release_sync_plan.md`) whenever the environment supports artifacts—never dump full per-repo tables inline in chat—and post only a clickable link, a 1–3 line verdict (counts/names of ready, skipped, and up-to-date repos), and the `"make it so"` approval prompt in chat. Fall back to the same compact layout inline only when artifacts are unsupported.
 
-Keep the artifact compact—**omit any row whose value is `none` or not applicable**, and **group skipped active-branch and clean up-to-date repos** rather than repeating full per-repo tables:
-
-1. **Ready-to-sync / attention repos** *(ready, dirty, diverged, missing `main`, or repos with prunable/`[gone]` branches)* — one compact vertical key-value table per repo (repo name in top header cell, no `Field | Status` row; omit `none`/N/A rows):
-
-   ```markdown
-   | `<repo>` | |
-   | :--- | :--- |
-   | **Branch** | `<branch>` (clean / dirty) |
-   | **Branch vs `main`** | X ahead, Y behind *(omit if on `main`)* |
-   | **`main` vs GitHub** | in-sync / X behind / Y ahead *(omit if in-sync and no tag delta)* |
-   | **Latest tag** | local / github *(omit if both `none` or already matching)* |
-   | **Open branches** | ... *(omit if `none`)* |
-   | **Prunable (`-d`)** | ... *(omit if `none`)* |
-   | **Remote gone (`-D` review)** | ... *(omit if `none`)* |
-   | **Action** | ... |
-   ```
-
-2. **Skipped (active branches)** — group into one concise bullet list (or compact table) showing repo, active branch (clean/dirty), `Branch vs main` / `main` status, and any rebase command when behind `main`. Omit section if empty.
-3. **Up to date** — single comma-separated line (or one-liner with latest tag if relevant). Omit section if empty.
-4. **Suggested Sync Plan** — exact `sync.mjs` command(s) for ready repos, rebase commands for behind active branches, and manual `git -C <repo> branch -D <branch>` commands for `[gone]` branches (omit empty subsections).
+Read [references/sync-plan-template.md](./references/sync-plan-template.md) and omit any `none`/N/A rows or empty sections.
 
 ## 2. Execute Only After Approval
 Because syncing checks out `main`, fast-forwards, refreshes local tags, and deletes merged branches, **never run without `--dry-run` until the user says `"make it so"`**:
